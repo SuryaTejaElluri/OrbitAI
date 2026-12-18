@@ -68,7 +68,21 @@ async def test_refresh_rotates_tokens(client):
     assert (await client.get("/auth/me", headers=bearer(new_tokens))).status_code == 200
 
 
-async def test_reusing_a_rotated_refresh_token_revokes_all_sessions(client):
+async def test_reuse_inside_grace_window_asks_to_retry_without_revoking(client):
+    tokens = await register(client)
+    first = (await client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]})).json()
+
+    racing = await client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]})
+    assert racing.status_code == 409
+    assert racing.json()["error"]["code"] == "refresh_conflict"
+
+    # The winner's new token still works.
+    ok = await client.post("/auth/refresh", json={"refresh_token": first["refresh_token"]})
+    assert ok.status_code == 200
+
+
+async def test_reusing_a_rotated_refresh_token_revokes_all_sessions(client, app, settings):
+    app.state.settings = settings.model_copy(update={"refresh_reuse_grace_seconds": 0})
     tokens = await register(client)
     first = (await client.post("/auth/refresh", json={"refresh_token": tokens["refresh_token"]})).json()
 

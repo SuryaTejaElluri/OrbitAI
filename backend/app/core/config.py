@@ -55,6 +55,9 @@ class Settings(BaseSettings):
     jwt_secret: SecretStr | None = None
     access_token_minutes: int = Field(default=15, ge=1, le=24 * 60)
     refresh_token_days: int = Field(default=30, ge=1, le=365)
+    # A just-rotated refresh token reused within this window gets 409 "retry" instead of
+    # triggering theft detection (covers two browser tabs refreshing at once).
+    refresh_reuse_grace_seconds: int = Field(default=10, ge=0, le=60)
 
     cors_origins: str = "http://localhost:5173"
 

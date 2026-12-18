@@ -37,12 +37,14 @@ class LoginRequest(BaseModel):
 class RefreshRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
 
-    refresh_token: str = Field(min_length=16, max_length=256)
+    # Optional: browser clients send it as an httpOnly cookie instead (see api/routes/auth.py).
+    refresh_token: str | None = Field(default=None, min_length=16, max_length=256)
 
 
 class TokenPair(BaseModel):
     access_token: str
-    refresh_token: str
+    # None for browser clients: their refresh token is set as an httpOnly cookie.
+    refresh_token: str | None
     token_type: str = "bearer"
     expires_in: int
 

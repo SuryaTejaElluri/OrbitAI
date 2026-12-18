@@ -103,11 +103,19 @@ async def refresh(db: AsyncSession, settings: Settings, *, refresh_token: str) -
 
     now = utcnow()
     if record.revoked_at is not None:
-        # A rotated token was used again: it may have been stolen. Sign out every device.
+        if record.revoke_reason != "rotated":
+            raise invalid  # signed out, or already revoked by theft detection
+        # Two tabs/requests refreshing at the same moment send the same token; the loser of that race
+        # arrives just after rotation. Inside the grace window, ask the client to retry (it will then
+        # carry the new token) instead of treating it as theft.
+        grace = timedelta(seconds=settings.refresh_reuse_grace_seconds)
+        if now - record.revoked_at <= grace:
+            raise AppError(409, "refresh_conflict", "Session was just refreshed elsewhere. Retry.")
+        # A rotated token was used again later: it may have been stolen. Sign out every device.
         await db.execute(
             update(RefreshToken)
             .where(RefreshToken.user_id == record.user_id, RefreshToken.revoked_at.is_(None))
-            .values(revoked_at=now)
+            .values(revoked_at=now, revoke_reason="reuse")
         )
         await db.commit()
         raise invalid
@@ -119,6 +127,7 @@ async def refresh(db: AsyncSession, settings: Settings, *, refresh_token: str) -
         raise invalid
 
     record.revoked_at = now
+    record.revoke_reason = "rotated"
     tokens = await _issue_tokens(db, user.id, settings, record.device_name)
     await db.commit()
     return tokens
@@ -131,4 +140,5 @@ async def logout(db: AsyncSession, *, refresh_token: str) -> None:
     )
     if record is not None and record.revoked_at is None:
         record.revoked_at = utcnow()
+        record.revoke_reason = "logout"
         await db.commit()

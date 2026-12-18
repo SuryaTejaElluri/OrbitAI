@@ -24,8 +24,11 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [x] Dashboard with live server status; chat with Markdown replies, retry on failure; conversation history with delete
 - [ ] Test on the real phone (needs the backend reachable from the phone: deployed, or the laptop's Wi-Fi IP)
 
-**1C Web dashboard** (laptop)
-- [ ] React + Vite + TypeScript, dark theme, login, chat, conversation history
+**1C Web dashboard** (laptop) ✅ done (22 unit tests; verified in the browser against the backend with real OpenAI replies)
+- [x] React 19 + Vite 8 + TypeScript 7, same dark design system as Android, responsive (sidebar on laptops, bottom tabs on narrow windows), all 9 screens
+- [x] Browser-safe sign-in: refresh token in an httpOnly SameSite=Strict cookie, access token in memory only; session survives reloads; multi-tab refresh race handled (backend migration 0002)
+- [x] Dashboard, chat with Markdown and history panel, delete with confirmation, settings and sign-out
+- [ ] Serve the built dashboard from the backend (same origin) when deploying
 
 ## Phase 2 — Voice assistant
 - [ ] Earbud-mic test build: record and play back through OnePlus Buds 3

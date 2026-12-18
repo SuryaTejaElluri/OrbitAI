@@ -46,5 +46,6 @@ Dependencies: Kotlin 2.3, Android Gradle Plugin 9, Jetpack Compose (Material 3),
 
 Backend address is a build setting: the default `http://10.0.2.2:8000/api/v1/` is the laptop as seen from the emulator. Override it with `gradlew assembleDebug -Porbit.apiBaseUrl=https://your-server/api/v1/`. Debug builds allow plain HTTP for local testing; release builds are HTTPS-only.
 
-## Web dependencies (Phase 1C)
-React, Vite, TypeScript, TanStack Query, React Router.
+## Web dashboard (Phase 1C)
+React 19, Vite 8, TypeScript 7, React Router 7, Lucide icons; tests with Vitest + Testing Library (jsdom). No other runtime libraries.
+The dev server forwards `/api` to `http://127.0.0.1:8000` (override with the `ORBIT_BACKEND` environment variable).

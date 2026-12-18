@@ -27,6 +27,7 @@ Isolation: every service query filters on `user_id` taken from the authenticated
 | device_name | varchar(100) null | |
 | expires_at | timestamptz | |
 | revoked_at | timestamptz null | set when rotated or logged out |
+| revoke_reason | varchar(16) null | `rotated`, `logout` or `reuse` (migration 0002) |
 | created_at | timestamptz | |
 
 ### devices 🔜 P2

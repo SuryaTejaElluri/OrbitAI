@@ -24,7 +24,7 @@ Bluetooth earbuds are used through the operating system's standard audio routing
 - [Environment & dependencies](docs/ENVIRONMENT.md)
 
 ## Current status
-Phase 1A (backend) and Phase 1B (Android app) are done and tested: sign-in, encrypted sessions, AI chat with history, Neon Postgres, OpenAI. Next: Phase 1C, the laptop web dashboard, and testing the app on a real phone. See the [roadmap](docs/ROADMAP.md).
+Phase 1 is done and tested: backend (1A), Android app (1B) and web dashboard (1C), with sign-in, encrypted sessions, AI chat with history, Neon Postgres and OpenAI. Next: Phase 2, voice through the earbuds, plus testing on a real phone. See the [roadmap](docs/ROADMAP.md).
 
 ## Running the backend (development)
 
@@ -61,6 +61,18 @@ cd android
 
 Start the backend first (see above). The debug app talks to `http://10.0.2.2:8000/api/v1/`, which is the laptop as seen from the emulator.
 To point it elsewhere: `.\gradlew.bat installDebug -Porbit.apiBaseUrl=https://your-server/api/v1/`
+
+## Running the web dashboard (development)
+
+```powershell
+cd web
+npm install
+npm run dev        # http://localhost:5173 (forwards /api to the backend on port 8000)
+npm test           # unit tests
+npm run build      # production build in web/dist
+```
+
+Start the backend first. The dashboard always calls the API on its own address (`/api/v1`), so the browser's sign-in cookie stays first-party.
 
 ## Security principles
 - Secrets only in environment variables. AI keys never reach Android or web code.

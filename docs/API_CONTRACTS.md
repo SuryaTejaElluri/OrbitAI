@@ -18,7 +18,7 @@ Every error returns:
 | 400/422 | `validation_error` (with `details` list) |
 | 401 | `not_authenticated`, `invalid_token`, `token_expired`, `invalid_credentials` |
 | 404 | `not_found` (also used for another user's resources) |
-| 409 | `email_taken` |
+| 409 | `email_taken`, `refresh_conflict` |
 | 429 | `rate_limited` (planned) |
 | 502 | `llm_unavailable` |
 | 503 | `llm_not_configured` (no API key on the server) |
@@ -41,8 +41,18 @@ Every response carries an `X-Request-ID` header (a safe incoming value is reused
 | POST | `/auth/logout` | `{refresh_token}` | `204` |
 | GET | `/auth/me` | — | `200 User` |
 
+**Browser clients** (the web dashboard) send `X-Orbit-Client: web` on every request. For them:
+- `register` / `login` / `refresh` return `refresh_token: null` and set the refresh token as an
+  `orbit_refresh` cookie: `HttpOnly`, `SameSite=Strict`, `Path=/api/v1/auth`, `Secure` in production.
+- `refresh` / `logout` read the cookie when no body is sent. The cookie is ignored without the header,
+  which a cross-site page can't add (CSRF protection on top of SameSite).
+- `logout` also deletes the cookie.
+
+A refresh token reused within 10 s of being rotated (two tabs refreshing at once) gets
+`409 refresh_conflict`: retry once. Reuse later than that signs out every device (theft response).
+
 ```json
-TokenPair = { "access_token": "…", "refresh_token": "…", "token_type": "bearer", "expires_in": 900 }
+TokenPair = { "access_token": "…", "refresh_token": "…" | null, "token_type": "bearer", "expires_in": 900 }
 User      = { "id": "…", "email": "…", "display_name": "…", "created_at": "…" }
 ```
 

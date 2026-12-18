@@ -33,4 +33,6 @@ class RefreshToken(Base):
     device_name: Mapped[str | None] = mapped_column(String(100))
     expires_at: Mapped[datetime] = mapped_column(UTCDateTime)
     revoked_at: Mapped[datetime | None] = mapped_column(UTCDateTime)
+    # Why it was revoked: "rotated" (replaced by refresh), "logout", or "reuse" (theft response).
+    revoke_reason: Mapped[str | None] = mapped_column(String(16))
     created_at: Mapped[datetime] = mapped_column(UTCDateTime, default=utcnow)
