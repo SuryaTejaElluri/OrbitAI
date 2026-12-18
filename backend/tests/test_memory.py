@@ -28,6 +28,9 @@ from tests.conftest import bearer, register
         ("Can you remember what I told you yesterday?", False),
         ("I want you to remember my coffee order: flat white", True),
         ("Thanks. Also remember to buy milk", True),
+        ("Remind me to call Priya at 5, and remember my sister's birthday is on 4 March", True),
+        ("Book the room and then remember to tell Meera", True),
+        ("I went there and I can't remember the name", False),
     ],
 )
 def test_memory_policy_saves_only_on_explicit_requests(message, save):

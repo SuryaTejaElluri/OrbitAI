@@ -4,6 +4,9 @@ import android.content.Context
 import com.orbitai.app.data.AuthRepository
 import com.orbitai.app.data.ChatRepository
 import com.orbitai.app.data.DeviceRegistrar
+import com.orbitai.app.data.WorkspaceRepository
+import com.orbitai.app.data.auth.TimezoneInterceptor
+import com.orbitai.app.reminders.ReminderScheduler
 import com.orbitai.app.data.VoiceRepository
 import com.orbitai.app.voice.AudioRouter
 import com.orbitai.app.voice.MicCapture
@@ -50,6 +53,7 @@ class AppContainer(context: Context) {
     baseClient
       .newBuilder()
       .addInterceptor(AuthInterceptor(tokenStore))
+      .addInterceptor(TimezoneInterceptor())
       .authenticator(TokenAuthenticator(tokenStore, HttpTokenRefresher(baseClient, baseUrl)))
       .apply {
         if (BuildConfig.DEBUG) {
@@ -71,6 +75,7 @@ class AppContainer(context: Context) {
   val chatRepository = ChatRepository(api)
   val voiceRepository = VoiceRepository(api)
   val deviceRegistrar = DeviceRegistrar(context.applicationContext, api)
+  val workspace = WorkspaceRepository(api, ReminderScheduler(context.applicationContext))
 
   // Voice: Android's audio routing; replies in OrbitAI's natural voice, or the phone's own (free) voice.
   val audioRouter = AudioRouter(context.applicationContext)

@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from app.core.config import Settings
-from app.llm.base import ChatTurn, LLMError, LLMNotConfiguredError, LLMProvider, LLMResponse
+from app.llm.base import ChatTurn, LLMError, LLMNotConfiguredError, LLMProvider, LLMResponse, ToolCall, ToolStep
 from app.llm.fake import FakeProvider, UnconfiguredProvider
 
 __all__ = [
@@ -12,6 +12,8 @@ __all__ = [
     "LLMNotConfiguredError",
     "LLMProvider",
     "LLMResponse",
+    "ToolCall",
+    "ToolStep",
     "build_llm_provider",
 ]
 

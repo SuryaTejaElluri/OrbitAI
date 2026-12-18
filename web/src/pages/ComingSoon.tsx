@@ -15,9 +15,9 @@ export const features: Record<string, Feature> = {
   voice: {
     title: 'Voice Assistant',
     icon: Mic,
-    phase: 'Phase 2',
-    summary: 'Hold to talk through your earbuds, even with OrbitAI closed or your phone locked.',
-    points: ['Push-to-talk with OnePlus Buds 3 on the Android app', 'Spoken replies in your ears', 'Earbud gesture wakes OrbitAI as your assistant', 'Reminders read aloud'],
+    phase: 'the Android app',
+    summary: 'Voice lives on your phone: hold to talk through your earbuds, even with OrbitAI closed or the phone locked.',
+    points: ['Push-to-talk with OnePlus Buds 3', 'Natural spoken replies in your ears', 'Earbud gesture opens OrbitAI as your assistant', 'Everything you say is in the same account as this dashboard'],
   },
   memory: {
     title: 'Personal Memory',
@@ -65,7 +65,7 @@ export function ComingSoonPage({ feature }: { feature: Feature }) {
         <section className="card">
           <div style={{ display: 'flex', alignItems: 'center', justifyContent: 'space-between' }}>
             <Icon size={32} color="var(--violet-400)" aria-hidden="true" />
-            <Chip tone="planned">Arrives in {feature.phase}</Chip>
+            <Chip tone="planned">{feature.phase.startsWith('Phase') ? `Arrives in ${feature.phase}` : `On ${feature.phase}`}</Chip>
           </div>
           <p style={{ marginTop: 16 }}>{feature.summary}</p>
         </section>

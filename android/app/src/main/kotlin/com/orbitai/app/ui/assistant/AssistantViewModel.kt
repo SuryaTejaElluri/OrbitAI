@@ -3,6 +3,9 @@ package com.orbitai.app.ui.assistant
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbitai.app.data.ChatRepository
+import com.orbitai.app.data.WorkspaceRepository
+import com.orbitai.app.data.api.ActionDto
+import com.orbitai.app.data.api.PendingApprovalDto
 import com.orbitai.app.data.api.MessageDto
 import com.orbitai.app.data.api.OrbitError
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -23,12 +26,21 @@ data class ChatUiState(
   val loading: Boolean = false,
   val sending: Boolean = false,
   val error: String? = null,
+  /** What the agents did for the latest reply (chips under it). */
+  val actions: List<ActionDto> = emptyList(),
+  /** Actions waiting for the user's OK. */
+  val approvals: List<PendingApprovalDto> = emptyList(),
+  val notice: String? = null,
 ) {
   val canSend: Boolean
     get() = input.isNotBlank() && !sending && !loading
 }
 
-class AssistantViewModel(private val chat: ChatRepository, conversationId: String?) : ViewModel() {
+class AssistantViewModel(
+  private val chat: ChatRepository,
+  conversationId: String?,
+  private val workspace: WorkspaceRepository? = null,
+) : ViewModel() {
   private val _state = MutableStateFlow(ChatUiState(conversationId = conversationId))
   val state: StateFlow<ChatUiState> = _state
   private var localIds = 0
@@ -68,8 +80,13 @@ class AssistantViewModel(private val chat: ChatRepository, conversationId: Strin
             title = s.title ?: message.take(60),
             messages = s.messages.map { if (it.id == pending.id) reply.userMessage.toUi() else it } + reply.assistantMessage.toUi(),
             sending = false,
+            actions = reply.actions,
+            approvals = s.approvals + reply.pendingApprovals,
+            notice = null,
           )
         }
+        // A task may have been created or changed: keep this phone's reminder alarms in sync.
+        if (reply.actions.any { it.agent == "task" }) workspace?.syncReminders()
       } catch (e: OrbitError) {
         // Nothing was stored on the server: drop the optimistic message and give the text back for a retry.
         _state.update { s ->
@@ -85,6 +102,24 @@ class AssistantViewModel(private val chat: ChatRepository, conversationId: Strin
   }
 
   fun dismissError() = _state.update { it.copy(error = null) }
+
+  /** Approve or reject an action an agent asked permission for. */
+  fun decide(approval: PendingApprovalDto, approve: Boolean) {
+    val repo = workspace ?: return
+    viewModelScope.launch {
+      try {
+        val result = if (approve) repo.approve(approval.id) else repo.reject(approval.id)
+        _state.update { s ->
+          s.copy(
+            approvals = s.approvals.filterNot { it.id == approval.id },
+            notice = if (approve) "Done: ${result.resultSummary ?: approval.summary}" else "Cancelled: ${approval.summary}",
+          )
+        }
+      } catch (e: OrbitError) {
+        _state.update { s -> s.copy(approvals = s.approvals.filterNot { it.id == approval.id }, error = e.message) }
+      }
+    }
+  }
 
   companion object {
     const val MAX_LENGTH = 8000

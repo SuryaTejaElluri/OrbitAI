@@ -23,15 +23,15 @@ export interface NavItem {
 export const primaryNav: NavItem[] = [
   { to: '/', label: 'Dashboard', icon: LayoutDashboard },
   { to: '/assistant', label: 'AI Assistant', icon: Sparkles },
-  { to: '/voice', label: 'Voice', icon: Mic, phase: 'P2' },
-  { to: '/memory', label: 'Memory', icon: Cpu, phase: 'P3' },
-  { to: '/tasks', label: 'Tasks & Planning', icon: ListChecks, phase: 'P4' },
-  { to: '/research', label: 'Research & Docs', icon: Library, phase: 'P3' },
+  { to: '/memory', label: 'Memory', icon: Cpu },
+  { to: '/tasks', label: 'Tasks & Planning', icon: ListChecks },
+  { to: '/research', label: 'Research & Docs', icon: Library },
+  { to: '/voice', label: 'Voice', icon: Mic, phase: 'Phone' },
 ]
 
 export const systemNav: NavItem[] = [
+  { to: '/agents', label: 'Agent Activity', icon: Bot },
   { to: '/devices', label: 'Connected Devices', icon: MonitorSmartphone, phase: 'P5' },
-  { to: '/agents', label: 'Agent Activity', icon: Bot, phase: 'P4' },
   { to: '/settings', label: 'Settings & Privacy', icon: Settings },
 ]
 

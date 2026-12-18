@@ -261,6 +261,11 @@ a {
   font-weight: 500;
   white-space: nowrap;
 }
+.chip-wrap {
+  white-space: normal;
+  max-width: 100%;
+  overflow-wrap: anywhere;
+}
 .chip-dot {
   width: 6px;
   height: 6px;
@@ -654,12 +659,14 @@ a {
 .messages {
   flex: 1;
   overflow-y: auto;
+  overflow-x: hidden;
   padding: var(--s-5) var(--s-5);
 }
 .messages-inner {
   max-width: 760px;
   margin: 0 auto;
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   gap: var(--s-5);
 }
 .msg-user {

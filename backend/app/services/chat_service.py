@@ -15,8 +15,10 @@ from app.core.errors import AppError, not_found
 from app.core.security import utcnow
 from app.llm import ChatTurn, LLMError, LLMNotConfiguredError, LLMProvider
 from app.embeddings import Embedder
-from app.models import Conversation, Memory, Message, User
-from app.schemas.chat import ChatResponse, MessageOut
+from app.models import AgentRun, Conversation, Memory, Message, User
+from app.agents.graph import run_agent
+from app.schemas.chat import ActionOut, ApprovalOut, ChatResponse, MessageOut
+from app.services.task_service import zone
 from app.schemas.memory import MemoryOut
 from app.services import memory_policy, memory_service
 from app.services.conversation_service import get_owned
@@ -80,6 +82,7 @@ async def send_message(
     conversation_id: uuid.UUID | None,
     channel: str,
     embedder: Embedder | None = None,
+    tz: str | None = None,
 ) -> ChatResponse:
     conversation: Conversation | None = None
     history: list[ChatTurn] = []
@@ -98,23 +101,48 @@ async def send_message(
             )
             history = [ChatTurn(role=m.role, content=m.content) for m in reversed(rows.all())]
 
-    # Memory: save only on an explicit request, then recall what's relevant to this message.
-    saved: list[Memory] = []
-    recalled: list[Memory] = []
-    if embedder is not None:
-        if memory_policy.is_save_request(message):
-            for draft in await memory_policy.extract(llm, message, utcnow()):
-                saved.append(await memory_service.create(db, embedder, user.id, draft.content, kind=draft.kind))
-        recalled = await memory_service.recall(db, embedder, user.id, message)
-
-    # End the read transaction so no database lock is held during the (slow) LLM call.
-    await db.commit()
+    user_id = user.id
+    existing_conversation_id = conversation.id if conversation is not None else None
+    saved_out: list[MemoryOut] = []
+    actions: list[ActionOut] = []
+    approvals: list[ApprovalOut] = []
+    agent_run_id: uuid.UUID | None = None
 
     try:
-        reply = await llm.generate(
-            system_prompt=build_system_prompt(user, channel, memories=recalled, saved=saved),
-            turns=[*history, ChatTurn(role="user", content=message)],
-        )
+        if embedder is not None and hasattr(llm, "tool_step"):
+            # Phase 4: the agent graph (memory, tasks, documents, approvals, audit).
+            result = await run_agent(
+                db=db,
+                llm=llm,
+                embedder=embedder,
+                user=user,
+                message=message,
+                history=history,
+                style=VOICE_STYLE if channel == "voice" else TEXT_STYLE,
+                tz=zone(tz),
+                conversation_id=existing_conversation_id,
+            )
+            reply_text, reply_model, agent_run_id = result.text, result.model, result.run_id
+            saved_out = [MemoryOut.model_validate(m) for m in result.saved_memories]
+            actions = [ActionOut(**a) for a in result.actions]
+            approvals = [ApprovalOut(**a) for a in result.approvals]
+        else:
+            # Providers without tool calling: explicit-memory policy + recall, single reply.
+            saved: list[Memory] = []
+            recalled: list[Memory] = []
+            if embedder is not None:
+                if memory_policy.is_save_request(message):
+                    for draft in await memory_policy.extract(llm, message, utcnow()):
+                        saved.append(await memory_service.create(db, embedder, user_id, draft.content, kind=draft.kind))
+                recalled = await memory_service.recall(db, embedder, user_id, message)
+            # End the read transaction so no database lock is held during the (slow) LLM call.
+            await db.commit()
+            reply = await llm.generate(
+                system_prompt=build_system_prompt(user, channel, memories=recalled, saved=saved),
+                turns=[*history, ChatTurn(role="user", content=message)],
+            )
+            reply_text, reply_model = reply.text, reply.model
+            saved_out = [MemoryOut.model_validate(m) for m in saved]
     except LLMNotConfiguredError as exc:
         raise AppError(503, "llm_not_configured", "The AI provider is not configured.") from exc
     except LLMError as exc:
@@ -122,14 +150,22 @@ async def send_message(
         raise AppError(502, "llm_unavailable", "The AI provider is unavailable. Try again.") from exc
 
     now = utcnow()
-    if conversation is None:
-        conversation = Conversation(user_id=user.id, title=make_title(message), created_at=now)
+    if existing_conversation_id is None:
+        conversation = Conversation(user_id=user_id, title=make_title(message), created_at=now)
         db.add(conversation)
         await db.flush()
+        if agent_run_id is not None:  # link the audit record to the conversation it started
+            run = await db.get(AgentRun, agent_run_id)
+            if run is not None:
+                run.conversation_id = conversation.id
+    else:
+        conversation = await db.get(Conversation, existing_conversation_id)
+        if conversation is None:
+            raise not_found("Conversation")
 
     user_message = Message(
         conversation_id=conversation.id,
-        user_id=user.id,
+        user_id=user_id,
         role="user",
         content=message,
         channel=channel,
@@ -137,11 +173,11 @@ async def send_message(
     )
     assistant_message = Message(
         conversation_id=conversation.id,
-        user_id=user.id,
+        user_id=user_id,
         role="assistant",
-        content=reply.text,
+        content=reply_text,
         channel=channel,
-        model=reply.model,
+        model=reply_model[:64] if reply_model else None,
         created_at=now + timedelta(microseconds=1),  # keeps ordering stable
     )
     db.add_all([user_message, assistant_message])
@@ -156,5 +192,8 @@ async def send_message(
         conversation_id=conversation.id,
         user_message=MessageOut.model_validate(user_message),
         assistant_message=MessageOut.model_validate(assistant_message),
-        saved_memories=[MemoryOut.model_validate(m) for m in saved],
+        saved_memories=saved_out,
+        actions=actions,
+        pending_approvals=approvals,
+        agent_run_id=agent_run_id,
     )

@@ -27,6 +27,23 @@ class LLMNotConfiguredError(LLMError):
     """The provider is missing configuration such as an API key."""
 
 
+@dataclass(frozen=True)
+class ToolCall:
+    call_id: str
+    name: str
+    arguments: str  # JSON text as produced by the model
+
+
+@dataclass
+class ToolStep:
+    """One model step in an agent loop: final text, or tool calls to run (then call again)."""
+
+    text: str
+    tool_calls: list[ToolCall]
+    items: list[dict]  # provider items to append to the transcript (reasoning, function calls)
+    model: str
+
+
 class LLMProvider(Protocol):
     name: str
 

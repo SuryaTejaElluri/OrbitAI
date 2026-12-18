@@ -11,7 +11,7 @@ function SideLink({ item }: { item: NavItem }) {
       <span>{item.label}</span>
       {item.phase && (
         <Chip tone="planned">
-          <span className="sr-only">Arrives in phase </span>
+          {item.phase.startsWith('P') && item.phase.length <= 3 && <span className="sr-only">Arrives in phase </span>}
           {item.phase}
         </Chip>
       )}

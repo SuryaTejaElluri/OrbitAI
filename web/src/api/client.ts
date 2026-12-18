@@ -1,4 +1,12 @@
 import type {
+  AgentRun,
+  ApprovalItem,
+  DocumentInfo,
+  Memory,
+  MemoryList,
+  Passage,
+  Suggestion,
+  Task,
   ChatResponse,
   Conversation,
   ConversationDetail,
@@ -18,7 +26,11 @@ import type {
  */
 
 export const API_BASE = '/api/v1'
-const CLIENT_HEADERS = { 'X-Orbit-Client': 'web' }
+const CLIENT_HEADERS: Record<string, string> = {
+  'X-Orbit-Client': 'web',
+  // So "remind me tomorrow at 5" means 5 pm where the user is.
+  'X-Orbit-Timezone': Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC',
+}
 
 export class ApiError extends Error {
   readonly status: number
@@ -55,7 +67,7 @@ export function hasSession(): boolean {
 
 async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
   const headers: Record<string, string> = { ...CLIENT_HEADERS }
-  if (init.body !== undefined) headers['Content-Type'] = 'application/json'
+  if (init.body !== undefined && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json'
   if (withAuth && accessToken) headers['Authorization'] = `Bearer ${accessToken}`
   try {
     return await fetch(`${API_BASE}/${path}`, { ...init, headers, credentials: 'same-origin' })
@@ -157,6 +169,40 @@ export const api = {
     request<Conversation>(`conversations/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify({ title }) }),
 
   deleteConversation: (id: string) => request<void>(`conversations/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+
+  // ---- Phase 3: memory & documents ----
+  memories: (query?: string) => request<MemoryList>(`memories?limit=100${query ? `&query=${encodeURIComponent(query)}` : ''}`),
+  addMemory: (content: string) => request<Memory>('memories', post({ content })),
+  patchMemory: (id: string, body: Partial<Pick<Memory, 'content' | 'pinned'>>) =>
+    request<Memory>(`memories/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteMemory: (id: string) => request<void>(`memories/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  suggestions: () => request<Suggestion[]>('memories/suggestions'),
+  acceptSuggestion: (id: string) => request<Memory>(`memories/suggestions/${encodeURIComponent(id)}/accept`, post()),
+  rejectSuggestion: (id: string) => request<void>(`memories/suggestions/${encodeURIComponent(id)}/reject`, post()),
+  documents: () => request<DocumentInfo[]>('documents'),
+  uploadDocument: (file: File) => {
+    const form = new FormData()
+    form.append('file', file)
+    return request<DocumentInfo>('documents', { method: 'POST', body: form })
+  },
+  deleteDocument: (id: string) => request<void>(`documents/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  searchDocuments: (query: string) => request<Passage[]>('documents/search', post({ query })),
+  exportData: () => request<unknown>('privacy/export'),
+  deleteAccount: async (password: string) => {
+    await request<void>('account/delete', post({ password, confirm: true }))
+    setAccessToken(null)
+  },
+
+  // ---- Phase 4: tasks & agents ----
+  tasks: (status: 'todo' | 'done' | 'all' = 'todo') => request<Task[]>(`tasks?status=${status}`),
+  addTask: (title: string, due_at?: string) => request<Task>('tasks', post({ title, due_at, remind_at: due_at })),
+  patchTask: (id: string, body: Partial<Pick<Task, 'status' | 'title' | 'priority'>>) =>
+    request<Task>(`tasks/${encodeURIComponent(id)}`, { method: 'PATCH', body: JSON.stringify(body) }),
+  deleteTask: (id: string) => request<void>(`tasks/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  agentRuns: () => request<AgentRun[]>('agent-runs?limit=30'),
+  approvals: () => request<ApprovalItem[]>('approvals?status=pending'),
+  approve: (id: string) => request<ApprovalItem>(`approvals/${encodeURIComponent(id)}/approve`, post()),
+  reject: (id: string) => request<ApprovalItem>(`approvals/${encodeURIComponent(id)}/reject`, post()),
 }
 
 function deviceName(): string {

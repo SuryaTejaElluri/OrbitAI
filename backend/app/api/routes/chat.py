@@ -1,6 +1,8 @@
 from __future__ import annotations
 
-from fastapi import APIRouter
+from typing import Annotated
+
+from fastapi import APIRouter, Header
 
 from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
 from app.schemas.chat import ChatRequest, ChatResponse
@@ -8,10 +10,19 @@ from app.services import chat_service
 
 router = APIRouter(tags=["chat"])
 
+# Clients send their IANA time zone (e.g. "Asia/Kolkata") so "tomorrow at 5" means the user's 5 pm.
+TimezoneHeader = Annotated[str | None, Header(alias="X-Orbit-Timezone", max_length=64)]
+
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(
-    body: ChatRequest, user: CurrentUser, db: DbSession, llm: LLMDep, settings: SettingsDep, embedder: EmbedderDep
+    body: ChatRequest,
+    user: CurrentUser,
+    db: DbSession,
+    llm: LLMDep,
+    settings: SettingsDep,
+    embedder: EmbedderDep,
+    timezone: TimezoneHeader = None,
 ) -> ChatResponse:
     return await chat_service.send_message(
         db,
@@ -22,4 +33,5 @@ async def chat(
         conversation_id=body.conversation_id,
         channel=body.channel,
         embedder=embedder,
+        tz=timezone,
     )

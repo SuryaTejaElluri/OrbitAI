@@ -45,6 +45,9 @@ import com.orbitai.app.ui.more.ComingSoonScreen
 import com.orbitai.app.ui.more.MoreScreen
 import com.orbitai.app.ui.settings.SettingsScreen
 import com.orbitai.app.voice.VoiceScreen
+import com.orbitai.app.ui.workspace.ActivityScreen
+import com.orbitai.app.ui.workspace.MemoryScreen
+import com.orbitai.app.ui.workspace.TasksScreen
 import androidx.compose.runtime.LaunchedEffect
 
 /** Signed out -> sign-in screen; signed in -> the OrbitAI shell. Switches automatically when the session changes. */
@@ -92,7 +95,10 @@ fun AppShell(container: AppContainer) {
   val openChat: (String?) -> Unit = { id -> backStack.goTo(Assistant(id, System.nanoTime())) }
 
   // Let the backend know about this phone (shown under Connected Devices; push token in Phase 4).
-  LaunchedEffect(Unit) { container.deviceRegistrar.register() }
+  LaunchedEffect(Unit) {
+    container.deviceRegistrar.register()
+    container.workspace.syncReminders() // phone alarms for tasks created on other devices
+  }
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
@@ -145,33 +151,16 @@ fun AppShell(container: AppContainer) {
             ConversationsScreen(container = container, onBack = { backStack.removeLastOrNull() }, onOpen = { id -> openChat(id) })
           }
           entry<Voice> { VoiceScreen(container) }
-          entry<Memory> {
-            ComingSoonScreen(
-              title = "Personal Memory",
-              icon = Icons.Outlined.Psychology,
-              phase = "Phase 3",
-              summary = "Things you ask OrbitAI to remember, searchable by meaning and fully under your control.",
-              points = listOf("\"Remember that…\" saves a memory", "Semantic search across memories and documents", "Edit or delete anything", "Nothing is stored without your intent"),
-            )
-          }
+          entry<Memory> { MemoryScreen(container) }
           entry<More> { MoreScreen(onOpen = { key -> backStack.add(key) }) }
-          entry<Tasks> {
-            ComingSoonScreen(
-              title = "Tasks & Planning",
-              icon = Icons.Outlined.TaskAlt,
-              phase = "Phase 4",
-              summary = "Tasks created from natural language, with deadlines, priorities and daily plans.",
-              points = listOf("\"Finish the AI project tomorrow\" becomes a task", "Daily plan every morning", "Reminders on every device"),
-              onBack = { backStack.removeLastOrNull() },
-            )
-          }
+          entry<Tasks> { TasksScreen(container, onBack = { backStack.removeLastOrNull() }) }
           entry<Research> {
             ComingSoonScreen(
               title = "Research & Documents",
               icon = Icons.Outlined.TravelExplore,
-              phase = "Phase 3",
-              summary = "Upload documents and ask questions answered from your own knowledge.",
-              points = listOf("PDF, Markdown and text uploads", "Answers that cite your documents", "Saved research references"),
+              phase = "Ready on the web dashboard",
+              summary = "Upload PDFs and notes from your laptop's web dashboard, then ask OrbitAI about them here, by chat or voice.",
+              points = listOf("PDF, Markdown and text uploads (web)", "Answers that name the source document", "Works in voice too: \"What does my Atlas doc say about the launch?\""),
               onBack = { backStack.removeLastOrNull() },
             )
           }
@@ -185,16 +174,7 @@ fun AppShell(container: AppContainer) {
               onBack = { backStack.removeLastOrNull() },
             )
           }
-          entry<AgentActivity> {
-            ComingSoonScreen(
-              title = "Agent Activity",
-              icon = Icons.Outlined.Hub,
-              phase = "Phase 4",
-              summary = "See what each agent did, which tools it used, and approve sensitive actions.",
-              points = listOf("Memory, Task, Research, Workflow and Context agents", "Approval requests for sensitive actions", "Full audit log"),
-              onBack = { backStack.removeLastOrNull() },
-            )
-          }
+          entry<AgentActivity> { ActivityScreen(container, onBack = { backStack.removeLastOrNull() }) }
           entry<SettingsKey> { SettingsScreen(container = container, onBack = { backStack.removeLastOrNull() }) }
         },
     )

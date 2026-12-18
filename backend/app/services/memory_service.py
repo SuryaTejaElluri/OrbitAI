@@ -43,10 +43,24 @@ async def create(
     source_message_id: uuid.UUID | None = None,
 ) -> Memory:
     content = " ".join(content.split())
+    # A pending suggestion for the same thing is settled by saving it.
+    from app.models import MemorySuggestion
+
+    for suggestion in (
+        await db.scalars(
+            select(MemorySuggestion).where(
+                MemorySuggestion.user_id == user_id,
+                MemorySuggestion.status == "pending",
+                func.lower(MemorySuggestion.content) == content.lower(),
+            )
+        )
+    ).all():
+        suggestion.status = "accepted"
     existing = await db.scalar(
         select(Memory).where(Memory.user_id == user_id, func.lower(Memory.content) == content.lower())
     )
     if existing is not None:  # saying the same thing twice doesn't duplicate it
+        await db.commit()
         return existing
     memory = Memory(
         user_id=user_id,

@@ -12,6 +12,7 @@ from pydantic import BaseModel, ConfigDict, Field
 from app.speech.tts import PCM_SAMPLE_RATE, VOICES, TextToSpeech, TtsError
 
 from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
+from app.api.routes.chat import TimezoneHeader
 from app.core.config import Settings
 from app.core.errors import AppError
 from app.schemas.chat import MAX_MESSAGE_LENGTH
@@ -119,11 +120,12 @@ async def voice_turn(
     embedder: EmbedderDep,
     audio: Annotated[UploadFile, File(description="Recorded speech")],
     conversation_id: Annotated[uuid.UUID | None, Form()] = None,
+    timezone: TimezoneHeader = None,
 ) -> VoiceTurnOut:
     """One round trip for a spoken request: transcribe, then answer in the short spoken style."""
     data, filename, content_type = await _read_audio(audio, settings)
     transcript = await _transcribe(get_stt(request), data, filename, content_type)
     reply = await chat_service.send_message(
-        db, llm, settings, user, message=transcript, conversation_id=conversation_id, channel="voice", embedder=embedder
+        db, llm, settings, user, message=transcript, conversation_id=conversation_id, channel="voice", embedder=embedder, tz=timezone
     )
     return VoiceTurnOut(transcript=transcript, **reply.model_dump())

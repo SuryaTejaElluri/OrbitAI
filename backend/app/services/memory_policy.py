@@ -26,7 +26,7 @@ _VERB = r"(?:remember(?:\s+that)?|don'?t\s+forget(?:\s+that)?|do\s+not\s+forget(
 # - at the start of a sentence: "Remember…", "Please note that…", "OrbitAI, don't forget…"
 # - asked of it: "can you remember…", "I want you to remember…"
 _SAVE = re.compile(
-    rf"(?:^|[.!?;]\s+|,\s*)(?:(?:hey\s+)?orbit(?:ai)?,?\s+)?(?:please\s+)?(?:also\s+)?{_VERB}\b"
+    rf"(?:^|[.!?;]\s+|,\s*|\b(?:and|also|then|plus)\s+)(?:(?:hey\s+)?orbit(?:ai)?,?\s+)?(?:please\s+)?(?:also\s+)?{_VERB}\b"
     rf"|\b(?:can|could|would|will)\s+you\s+(?:please\s+)?{_VERB}\b"
     rf"|\b(?:want|need)\s+you\s+to\s+{_VERB}\b",
     re.IGNORECASE,

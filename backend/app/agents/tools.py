@@ -1,0 +1,289 @@
+"""Agent tools: what OrbitAI's agents can do, each with an owning agent and a risk level.
+
+Risk levels: "low" runs immediately; "sensitive"/"irreversible" creates an Approval and waits for the
+user. Every call is written to the tool_executions audit log.
+"""
+
+from __future__ import annotations
+
+import json
+import uuid
+from collections.abc import Awaitable, Callable
+from dataclasses import dataclass, field
+from datetime import timedelta
+from typing import Any
+from zoneinfo import ZoneInfo
+
+from sqlalchemy.ext.asyncio import AsyncSession
+
+from app.core.errors import AppError
+from app.core.security import utcnow
+from app.embeddings import Embedder
+from app.models import Approval, MemorySuggestion, ToolExecution
+from app.schemas.memory import MemoryOut
+from app.services import document_service, memory_policy, memory_service, task_service
+
+APPROVAL_TTL = timedelta(hours=24)
+
+
+@dataclass
+class ToolContext:
+    db: AsyncSession
+    embedder: Embedder
+    user_id: uuid.UUID
+    user_message: str
+    tz: ZoneInfo
+    run_id: uuid.UUID | None = None
+    # Plain snapshots (not ORM objects), so they stay valid whatever happens to the session.
+    actions: list[dict] = field(default_factory=list)
+    approvals: list[dict] = field(default_factory=list)
+    saved_memories: list[dict] = field(default_factory=list)
+    agents_used: set[str] = field(default_factory=set)
+
+
+Handler = Callable[[ToolContext, dict[str, Any]], Awaitable[str]]
+
+
+@dataclass(frozen=True)
+class Tool:
+    name: str
+    agent: str
+    risk: str
+    description: str
+    parameters: dict[str, Any]
+    handler: Handler
+    summarize: Callable[[dict[str, Any]], str] = lambda args: ""
+
+    def spec(self) -> dict[str, Any]:
+        return {"type": "function", "name": self.name, "description": self.description, "parameters": self.parameters}
+
+
+def _obj(properties: dict[str, Any], required: list[str]) -> dict[str, Any]:
+    return {"type": "object", "properties": properties, "required": required, "additionalProperties": False}
+
+
+def _uuid(args: dict[str, Any], key: str) -> uuid.UUID:
+    try:
+        return uuid.UUID(str(args.get(key)))
+    except ValueError as exc:
+        raise AppError(422, "invalid_id", f"'{args.get(key)}' is not a valid id.") from exc
+
+
+# ---- Memory agent ------------------------------------------------------------------------------
+
+
+async def save_memory(ctx: ToolContext, args: dict[str, Any]) -> str:
+    content = " ".join(str(args.get("content", "")).split())[:500]
+    kind = str(args.get("kind", "note"))
+    if kind not in memory_policy.KINDS:
+        kind = "note"
+    if not content:
+        raise AppError(422, "validation_error", "Memory content is empty.")
+    if memory_policy.is_save_request(ctx.user_message):
+        memory = await memory_service.create(ctx.db, ctx.embedder, ctx.user_id, content, kind=kind)
+        ctx.saved_memories.append(MemoryOut.model_validate(memory).model_dump(mode="json"))
+        return f"Saved memory: {memory.content}"
+    # Intentional-memory policy: the user didn't ask, so only suggest it.
+    suggestion = MemorySuggestion(user_id=ctx.user_id, content=content, kind=kind, reason=str(args.get("reason", ""))[:300] or None)
+    ctx.db.add(suggestion)
+    await ctx.db.commit()
+    return "Not saved: the user didn't explicitly ask. A memory suggestion was created that they can accept in the Memory screen."
+
+
+async def search_memories(ctx: ToolContext, args: dict[str, Any]) -> str:
+    found = await memory_service.search(ctx.db, ctx.embedder, ctx.user_id, str(args.get("query", "")), limit=8)
+    if not found:
+        return "No matching memories."
+    return "\n".join(f"[memory {s.memory.id}] (saved {s.memory.created_at:%d %b %Y}) {s.memory.content}" for s in found)
+
+
+async def delete_memory(ctx: ToolContext, args: dict[str, Any]) -> str:
+    memory = await memory_service.get_owned(ctx.db, ctx.user_id, _uuid(args, "memory_id"))
+    content = memory.content
+    await memory_service.delete(ctx.db, ctx.user_id, memory.id)
+    return f"Deleted memory: {content}"
+
+
+# ---- Task agent --------------------------------------------------------------------------------
+
+TIME_HELP = "ISO 8601 in the user's local time, e.g. 2026-12-19T17:00 (or a date like 2026-12-19)."
+
+
+async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+    due = task_service.parse_when(args.get("due_at"), ctx.tz)
+    remind = task_service.parse_when(args.get("remind_at"), ctx.tz)
+    if remind is None and due is not None and args.get("remind", True) and due > utcnow():
+        remind = due  # a timed task reminds at its time unless told otherwise
+    task = await task_service.create(
+        ctx.db, ctx.user_id, title=str(args.get("title", "")), notes=args.get("notes"), priority=str(args.get("priority") or "medium"),
+        due_at=due, remind_at=remind, source="agent",
+    )  # fmt: skip
+    return "Created " + task_service.describe(task, ctx.tz)
+
+
+async def list_tasks(ctx: ToolContext, args: dict[str, Any]) -> str:
+    status = str(args.get("status") or "todo")
+    due_before = task_service.parse_when(args.get("due_before"), ctx.tz)
+    tasks = await task_service.list_tasks(ctx.db, ctx.user_id, status=status, due_before=due_before, limit=50)
+    return "\n".join(task_service.describe(t, ctx.tz) for t in tasks) or "No tasks."
+
+
+async def update_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+    changes: dict[str, Any] = {}
+    for key in ("title", "notes", "priority", "status"):
+        if args.get(key) is not None:
+            changes[key] = args[key]
+    for key in ("due_at", "remind_at"):
+        if key in args:
+            changes[key] = task_service.parse_when(args[key], ctx.tz)
+    task = await task_service.update(ctx.db, ctx.user_id, _uuid(args, "task_id"), **changes)
+    return "Updated " + task_service.describe(task, ctx.tz)
+
+
+async def complete_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+    task = await task_service.update(ctx.db, ctx.user_id, _uuid(args, "task_id"), status="done")
+    return "Completed " + task_service.describe(task, ctx.tz)
+
+
+async def delete_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+    task = await task_service.delete(ctx.db, ctx.user_id, _uuid(args, "task_id"))
+    return f"Deleted task: {task.title}"
+
+
+# ---- Research agent ----------------------------------------------------------------------------
+
+
+async def search_documents(ctx: ToolContext, args: dict[str, Any]) -> str:
+    passages = await document_service.search(ctx.db, ctx.embedder, ctx.user_id, str(args.get("query", "")), limit=5)
+    if not passages:
+        return "Nothing relevant in the user's documents."
+    return "\n\n".join(f'[source: "{p.filename}", part {p.chunk_index + 1}]\n{p.content}' for p in passages)
+
+
+TOOLS: dict[str, Tool] = {
+    t.name: t
+    for t in [
+        Tool(
+            "save_memory", "memory", "low",
+            "Save something the user explicitly asked you to remember (resolve relative dates first). "
+            "If they didn't ask, it becomes a suggestion they confirm.",
+            _obj({"content": {"type": "string", "description": "One standalone sentence about the user."},
+                  "kind": {"type": "string", "enum": sorted(memory_policy.KINDS)},
+                  "reason": {"type": "string"}}, ["content", "kind"]),
+            save_memory, lambda a: f"Remember: {a.get('content', '')}",
+        ),
+        Tool("search_memories", "memory", "low", "Search the user's saved memories by meaning.",
+             _obj({"query": {"type": "string"}}, ["query"]), search_memories, lambda a: f"Search memories: {a.get('query', '')}"),
+        Tool("delete_memory", "memory", "irreversible", "Delete one saved memory (needs the user's approval).",
+             _obj({"memory_id": {"type": "string"}}, ["memory_id"]), delete_memory, lambda a: "Delete a memory"),
+        Tool(
+            "create_task", "task", "low",
+            f"Create a task or reminder. due_at/remind_at: {TIME_HELP} A task with a due time reminds at that time by default.",
+            _obj({"title": {"type": "string"}, "notes": {"type": "string"},
+                  "priority": {"type": "string", "enum": list(task_service.PRIORITIES)},
+                  "due_at": {"type": "string"}, "remind_at": {"type": "string"}}, ["title"]),
+            create_task, lambda a: f"Create task: {a.get('title', '')}",
+        ),
+        Tool("list_tasks", "task", "low", f"List tasks. status: todo (default), done, cancelled or all. due_before: {TIME_HELP}",
+             _obj({"status": {"type": "string", "enum": ["todo", "done", "cancelled", "all"]}, "due_before": {"type": "string"}}, []),
+             list_tasks, lambda a: "Look at tasks"),
+        Tool("update_task", "task", "low", f"Change a task (title, notes, priority, status, due_at, remind_at: {TIME_HELP}).",
+             _obj({"task_id": {"type": "string"}, "title": {"type": "string"}, "notes": {"type": "string"},
+                   "priority": {"type": "string", "enum": list(task_service.PRIORITIES)},
+                   "status": {"type": "string", "enum": list(task_service.STATUSES)},
+                   "due_at": {"type": "string"}, "remind_at": {"type": "string"}}, ["task_id"]),
+             update_task, lambda a: "Update a task"),
+        Tool("complete_task", "task", "low", "Mark a task as done.", _obj({"task_id": {"type": "string"}}, ["task_id"]),
+             complete_task, lambda a: "Complete a task"),
+        Tool("delete_task", "task", "irreversible", "Delete a task permanently (needs the user's approval). Prefer complete_task.",
+             _obj({"task_id": {"type": "string"}}, ["task_id"]), delete_task, lambda a: "Delete a task"),
+        Tool("search_documents", "research", "low", "Search the user's uploaded documents. Cite sources by file name.",
+             _obj({"query": {"type": "string"}}, ["query"]), search_documents, lambda a: f"Search documents: {a.get('query', '')}"),
+    ]
+}  # fmt: skip
+
+
+def specs() -> list[dict[str, Any]]:
+    return [t.spec() for t in TOOLS.values()]
+
+
+async def execute(ctx: ToolContext, name: str, raw_arguments: str) -> str:
+    """Run (or hold for approval) one tool call; always audited. Returns text for the model."""
+    tool = TOOLS.get(name)
+    try:
+        args = json.loads(raw_arguments or "{}")
+        if not isinstance(args, dict):
+            raise ValueError
+    except ValueError:
+        args = {}
+    if tool is None:
+        return f"Error: unknown tool {name}."
+    ctx.agents_used.add(tool.agent)
+    summary = tool.summarize(args)
+
+    def audit(status: str, result: str | None, approval_id: uuid.UUID | None = None) -> None:
+        ctx.db.add(
+            ToolExecution(
+                user_id=ctx.user_id, agent_run_id=ctx.run_id, agent=tool.agent, tool_name=tool.name,
+                risk=tool.risk, arguments=args, result_summary=(result or "")[:1000], status=status, approval_id=approval_id,
+            )
+        )  # fmt: skip
+        ctx.actions.append({"tool": tool.name, "agent": tool.agent, "status": status, "summary": summary})
+
+    if tool.risk != "low":
+        approval = Approval(
+            user_id=ctx.user_id, agent_run_id=ctx.run_id, tool_name=tool.name, arguments=args,
+            summary=summary + await _describe_target(ctx, tool, args), status="pending", expires_at=utcnow() + APPROVAL_TTL,
+        )  # fmt: skip
+        ctx.db.add(approval)
+        await ctx.db.flush()
+        ctx.approvals.append({"id": str(approval.id), "tool": tool.name, "agent": tool.agent, "summary": approval.summary, "risk": tool.risk})
+        audit("awaiting_approval", None, approval.id)
+        await ctx.db.commit()
+        return "Not done yet: this needs the user's approval. Tell them to confirm it in OrbitAI (Agent Activity or the prompt in chat)."
+
+    try:
+        result = await tool.handler(ctx, args)
+    except AppError as exc:  # validated before any write, so nothing to undo
+        audit("failed", exc.message)
+        await ctx.db.commit()
+        return f"Error: {exc.message}"
+    except Exception:
+        await ctx.db.rollback()
+        audit("failed", "Unexpected error")
+        await ctx.db.commit()
+        return "Error: something went wrong running this action."
+    status = "suggested" if result.startswith("Not saved:") else "success"
+    audit(status, result)
+    await ctx.db.commit()
+    return result
+
+
+async def _describe_target(ctx: ToolContext, tool: Tool, args: dict[str, Any]) -> str:
+    """Make approval prompts concrete: 'Delete a task: Call Priya'."""
+    try:
+        if tool.name == "delete_task":
+            return f": {(await task_service.get_owned(ctx.db, ctx.user_id, _uuid(args, 'task_id'))).title}"
+        if tool.name == "delete_memory":
+            return f": {(await memory_service.get_owned(ctx.db, ctx.user_id, _uuid(args, 'memory_id'))).content}"
+    except AppError:
+        pass
+    return ""
+
+
+async def run_approved(db: AsyncSession, embedder: Embedder, user_id: uuid.UUID, approval: Approval, tz: ZoneInfo) -> str:
+    """Execute an approved action now, and audit it."""
+    tool = TOOLS[approval.tool_name]
+    ctx = ToolContext(db=db, embedder=embedder, user_id=user_id, user_message="", tz=tz)
+    try:
+        result = await tool.handler(ctx, dict(approval.arguments))
+        status = "success"
+    except AppError as exc:
+        result, status = exc.message, "failed"
+    db.add(
+        ToolExecution(
+            user_id=user_id, agent_run_id=approval.agent_run_id, agent=tool.agent, tool_name=tool.name, risk=tool.risk,
+            arguments=dict(approval.arguments), result_summary=result[:1000], status=status, approval_id=approval.id,
+        )
+    )  # fmt: skip
+    return result

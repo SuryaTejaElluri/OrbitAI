@@ -2,9 +2,10 @@ import { ArrowUp, History, SquarePen, Trash2 } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react'
 import { Link, useNavigate, useParams } from 'react-router'
 import { ApiError, api } from '../api/client'
-import type { Conversation, Message } from '../api/types'
+import type { Action, Conversation, Message, PendingApproval } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
-import { ErrorBanner, Orb, Spinner } from '../components/ui'
+import { Chip, ErrorBanner, Orb, Spinner } from '../components/ui'
+import { statusTone } from './Workspace'
 import { Markdown } from '../lib/markdown'
 import { relativeTime } from '../lib/time'
 
@@ -122,9 +123,14 @@ interface ChatState {
   loading: boolean
   sending: boolean
   error: string | null
+  actions: Action[]
+  approvals: PendingApproval[]
+  notice: string | null
 }
 
-const EMPTY: ChatState = { conversationId: null, title: null, messages: [], loading: false, sending: false, error: null }
+const EMPTY: ChatState = { conversationId: null, title: null, messages: [], loading: false, sending: false, error: null, actions: [], approvals: [], notice: null }
+const HIDDEN_TOOLS = new Set(['list_tasks', 'search_memories'])
+const AGENT_NAMES: Record<string, string> = { memory: 'Memory', task: 'Tasks', research: 'Research', workflow: 'Workflow' }
 
 export function Chat({
   conversationId,
@@ -194,6 +200,9 @@ export function Chat({
         title: s.title ?? text.slice(0, 60),
         messages: [...s.messages.filter((m) => m.id !== pending.id), reply.user_message, reply.assistant_message],
         sending: false,
+        actions: reply.actions ?? [],
+        approvals: [...s.approvals, ...(reply.pending_approvals ?? [])],
+        notice: null,
       }))
       if (startedIn === null) onCreated(reply.conversation_id)
       else onActivity()
@@ -201,6 +210,19 @@ export function Chat({
       // Nothing was stored: drop the optimistic message and give the text back for a retry.
       setState((s) => ({ ...s, messages: s.messages.filter((m) => m.id !== pending.id), sending: false, error: message(e) }))
       setInput((current) => current || text)
+    }
+  }
+
+  async function decide(a: PendingApproval, ok: boolean) {
+    try {
+      const result = ok ? await api.approve(a.id) : await api.reject(a.id)
+      setState((s) => ({
+        ...s,
+        approvals: s.approvals.filter((x) => x.id !== a.id),
+        notice: ok ? `Done: ${result.result_summary ?? a.summary}` : `Cancelled: ${a.summary}`,
+      }))
+    } catch (e) {
+      setState((s) => ({ ...s, approvals: s.approvals.filter((x) => x.id !== a.id), error: message(e) }))
     }
   }
 
@@ -265,6 +287,17 @@ export function Chat({
                 </div>
               ),
             )}
+            {!state.sending && state.actions.filter((a) => !HIDDEN_TOOLS.has(a.tool)).length > 0 && (
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, paddingLeft: 40 }} aria-label="What OrbitAI did">
+                {state.actions
+                  .filter((a) => !HIDDEN_TOOLS.has(a.tool))
+                  .map((a, i) => (
+                    <Chip key={i} tone={statusTone(a.status)} wrap>
+                      {AGENT_NAMES[a.agent] ?? a.agent}: {a.summary || a.tool}
+                    </Chip>
+                  ))}
+              </div>
+            )}
             {state.sending && (
               <div className="thinking" role="status">
                 <Orb size={28} active />
@@ -278,6 +311,32 @@ export function Chat({
       {state.error && (
         <div style={{ padding: '0 16px', maxWidth: 792, width: '100%', margin: '0 auto' }}>
           <ErrorBanner message={state.error} action="Dismiss" onAction={() => setState((s) => ({ ...s, error: null }))} />
+        </div>
+      )}
+
+      {(state.approvals.length > 0 || state.notice) && (
+        <div style={{ padding: '0 16px', maxWidth: 792, width: '100%', margin: '0 auto', display: 'grid', gap: 8 }}>
+          {state.notice && (
+            <p className="caption" role="status" style={{ color: 'var(--cyan-400)' }}>
+              {state.notice}
+            </p>
+          )}
+          {state.approvals.map((a) => (
+            <div key={a.id} className="card" style={{ display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div className="caption" style={{ color: 'var(--violet-400)' }}>
+                  OrbitAI needs your OK
+                </div>
+                <div>{a.summary}</div>
+              </div>
+              <button className="btn btn-danger" onClick={() => void decide(a, true)}>
+                Approve
+              </button>
+              <button className="btn btn-ghost" onClick={() => void decide(a, false)}>
+                Reject
+              </button>
+            </div>
+          ))}
         </div>
       )}
 

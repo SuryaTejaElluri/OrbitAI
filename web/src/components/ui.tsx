@@ -20,9 +20,9 @@ export function Orb({ size, active = false, label }: { size: number; active?: bo
 
 export type Tone = 'live' | 'ready' | 'planned' | 'danger'
 
-export function Chip({ tone, children }: { tone: Tone; children: ReactNode }) {
+export function Chip({ tone, children, wrap = false }: { tone: Tone; children: ReactNode; wrap?: boolean }) {
   return (
-    <span className={`chip chip-${tone}`}>
+    <span className={`chip chip-${tone}${wrap ? ' chip-wrap' : ''}`}>
       {(tone === 'live' || tone === 'danger') && <span className="chip-dot" aria-hidden="true" />}
       {children}
     </span>

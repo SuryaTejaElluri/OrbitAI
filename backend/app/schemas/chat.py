@@ -37,12 +37,32 @@ class MessageOut(BaseModel):
     created_at: datetime
 
 
+class ActionOut(BaseModel):
+    """Something an agent did (or proposed) while answering: shown as a chip under the reply."""
+
+    tool: str
+    agent: str
+    status: str  # success | failed | awaiting_approval | suggested
+    summary: str
+
+
+class ApprovalOut(BaseModel):
+    id: uuid.UUID
+    tool: str
+    agent: str
+    summary: str
+    risk: str
+
+
 class ChatResponse(BaseModel):
     conversation_id: uuid.UUID
     user_message: MessageOut
     assistant_message: MessageOut
     # Memories created by this message (only when the user explicitly asked to remember something).
     saved_memories: list[MemoryOut] = []
+    actions: list[ActionOut] = []
+    pending_approvals: list[ApprovalOut] = []
+    agent_run_id: uuid.UUID | None = None
 
 
 class ConversationOut(BaseModel):

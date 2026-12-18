@@ -61,6 +61,39 @@ class FakeOrbitApi : OrbitApi {
   override suspend fun speak(body: com.orbitai.app.data.api.SpeakRequest): okhttp3.ResponseBody =
     throw UnsupportedOperationException("not scripted")
 
+  override suspend fun memories(query: String?, limit: Int) = com.orbitai.app.data.api.MemoryListDto(emptyList(), 0)
+
+  override suspend fun createMemory(body: com.orbitai.app.data.api.MemoryCreate) = com.orbitai.app.data.api.MemoryDto("m", body.content, body.kind, createdAt = "2026-12-18T10:00:00Z")
+
+  override suspend fun patchMemory(id: String, body: com.orbitai.app.data.api.MemoryPatch) = com.orbitai.app.data.api.MemoryDto(id, "x", "note", createdAt = "2026-12-18T10:00:00Z")
+
+  override suspend fun deleteMemory(id: String): Response<Unit> = Response.success(Unit)
+
+  override suspend fun suggestions() = emptyList<com.orbitai.app.data.api.SuggestionDto>()
+
+  override suspend fun acceptSuggestion(id: String) = com.orbitai.app.data.api.MemoryDto(id, "x", "note", createdAt = "2026-12-18T10:00:00Z")
+
+  override suspend fun rejectSuggestion(id: String): Response<Unit> = Response.success(Unit)
+
+  var tasks = mutableListOf<com.orbitai.app.data.api.TaskDto>()
+
+  override suspend fun tasks(status: String) = tasks.toList()
+
+  override suspend fun createTask(body: com.orbitai.app.data.api.TaskCreate) =
+    com.orbitai.app.data.api.TaskDto("t${tasks.size}", body.title, status = "todo", priority = body.priority, dueAt = body.dueAt, remindAt = body.remindAt).also { tasks += it }
+
+  override suspend fun patchTask(id: String, body: com.orbitai.app.data.api.TaskPatch) = tasks.first { it.id == id }.copy(status = body.status ?: "todo")
+
+  override suspend fun deleteTask(id: String): Response<Unit> = Response.success(Unit).also { tasks.removeAll { it.id == id } }
+
+  override suspend fun agentRuns(limit: Int) = emptyList<com.orbitai.app.data.api.AgentRunDto>()
+
+  override suspend fun approvals(status: String) = emptyList<com.orbitai.app.data.api.ApprovalDto>()
+
+  override suspend fun approve(id: String) = com.orbitai.app.data.api.ApprovalDto(id, "delete_task", "Delete a task", "approved", "Deleted", "2026-12-18T10:00:00Z")
+
+  override suspend fun reject(id: String) = com.orbitai.app.data.api.ApprovalDto(id, "delete_task", "Delete a task", "rejected", null, "2026-12-18T10:00:00Z")
+
   val registeredDevices = mutableListOf<com.orbitai.app.data.api.DeviceRequest>()
 
   override suspend fun registerDevice(body: com.orbitai.app.data.api.DeviceRequest): com.orbitai.app.data.api.DeviceDto {

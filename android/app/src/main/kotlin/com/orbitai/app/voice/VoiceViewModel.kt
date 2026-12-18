@@ -5,6 +5,7 @@ import androidx.core.content.edit
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
 import com.orbitai.app.data.VoiceRepository
+import com.orbitai.app.data.api.VoiceTurnDto
 import com.orbitai.app.data.api.OrbitError
 import kotlin.coroutines.cancellation.CancellationException
 import kotlinx.coroutines.Job
@@ -38,6 +39,8 @@ class VoiceViewModel(
   private val speaker: Speaker,
   private val voice: VoiceRepository,
   private val focus: AudioFocus = AudioFocus.None,
+  /** Called after each answered turn (e.g. to sync task reminders). */
+  private val afterTurn: suspend (VoiceTurnDto) -> Unit = {},
 ) : ViewModel() {
   private val _state = MutableStateFlow(VoiceUiState())
   val state: StateFlow<VoiceUiState> = _state
@@ -83,6 +86,7 @@ class VoiceViewModel(
     _state.update {
       it.copy(phase = VoicePhase.Speaking, heard = turn.transcript, reply = reply, conversationId = turn.conversationId, turns = it.turns + 1)
     }
+    runCatching { afterTurn(turn) }
     speaker.speak(reply)
     _state.update { it.copy(phase = VoicePhase.Idle) }
   }

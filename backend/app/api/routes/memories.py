@@ -5,9 +5,15 @@ from __future__ import annotations
 import uuid
 from typing import Annotated
 
+from datetime import datetime
+
 from fastapi import APIRouter, Query, Request, Response, status
+from pydantic import BaseModel, ConfigDict
+from sqlalchemy import select
 
 from app.api.deps import CurrentUser, DbSession
+from app.core.errors import not_found
+from app.models import MemorySuggestion
 from app.embeddings import Embedder
 from app.schemas.memory import Kind, MemoryCreate, MemoryList, MemoryOut, MemoryUpdate
 from app.services import memory_service
@@ -37,6 +43,48 @@ async def list_or_search(
         return MemoryList(items=items, total=len(items))
     memories, total = await memory_service.list_memories(db, user.id, kind=kind, limit=limit, offset=offset)
     return MemoryList(items=[MemoryOut.model_validate(m) for m in memories], total=total)
+
+
+class SuggestionOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: uuid.UUID
+    content: str
+    kind: str
+    reason: str | None
+    created_at: datetime
+
+
+@router.get("/suggestions", response_model=list[SuggestionOut])
+async def list_suggestions(user: CurrentUser, db: DbSession) -> list[SuggestionOut]:
+    """Things OrbitAI thought worth remembering but didn't save, because you didn't ask."""
+    rows = await db.scalars(
+        select(MemorySuggestion).where(MemorySuggestion.user_id == user.id, MemorySuggestion.status == "pending").order_by(MemorySuggestion.created_at.desc())
+    )
+    return [SuggestionOut.model_validate(s) for s in rows.all()]
+
+
+async def _suggestion(db, user_id: uuid.UUID, suggestion_id: uuid.UUID) -> MemorySuggestion:
+    s = await db.scalar(select(MemorySuggestion).where(MemorySuggestion.id == suggestion_id, MemorySuggestion.user_id == user_id))
+    if s is None or s.status != "pending":
+        raise not_found("Suggestion")
+    return s
+
+
+@router.post("/suggestions/{suggestion_id}/accept", response_model=MemoryOut)
+async def accept_suggestion(suggestion_id: uuid.UUID, user: CurrentUser, db: DbSession, request: Request) -> MemoryOut:
+    s = await _suggestion(db, user.id, suggestion_id)
+    s.status = "accepted"
+    memory = await memory_service.create(db, get_embedder(request), user.id, s.content, kind=s.kind, source="manual")
+    return MemoryOut.model_validate(memory)
+
+
+@router.post("/suggestions/{suggestion_id}/reject", status_code=status.HTTP_204_NO_CONTENT)
+async def reject_suggestion(suggestion_id: uuid.UUID, user: CurrentUser, db: DbSession) -> Response:
+    s = await _suggestion(db, user.id, suggestion_id)
+    s.status = "rejected"
+    await db.commit()
+    return Response(status_code=status.HTTP_204_NO_CONTENT)
 
 
 @router.post("", response_model=MemoryOut, status_code=status.HTTP_201_CREATED)

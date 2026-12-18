@@ -46,18 +46,25 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [x] Memory CRUD + semantic search (`/memories`), embeddings (OpenAI `text-embedding-3-small`, 768-dim)
 - [x] Explicit "remember" handling: saves only on instructions to OrbitAI (never on questions or statements), resolves relative dates, no duplicates
 - [x] Memory recall injected into every chat and voice reply (relevant + recent + pinned); verified live
-- [ ] Memory suggestions with confirmation
+- [x] Memory suggestions with confirmation (agents propose; saved only when the user accepts or asks)
+- [x] Documents: PDF/text/Markdown upload → chunks → embeddings → search; answers cite file names (migration 0005)
+- [x] Privacy: export all data (JSON), delete account (password + confirm)
+- [x] Memory screens on Android and web; Documents page on web
 - [ ] Row-level security as a second safeguard
+- [ ] Scanned-PDF OCR, Word (.docx) uploads
+
+## Phase 4 — Agentic intelligence ✅ (core)
+- [x] LangGraph agent graph: context → model → tools loop (max 6 rounds), OpenAI tool calling with reasoning replay; verified live
+- [x] Agents as toolsets: Memory (save/search/delete), Task (create/list/update/complete/delete), Research (document search), Context (time zone, memories, tasks), Workflow (multi-step + approvals)
+- [x] Risk levels + approval system (deletes wait for the user; 24 h expiry); full audit log per run
+- [x] Tasks & reminders from natural language in the user's time zone (X-Orbit-Timezone); reminders ring on the phone via local alarms (no push server needed); daily plans
+- [x] Android: Tasks, Memory, Agent Activity screens; action chips + approve/reject in chat; reminders synced after chat/voice
+- [x] Web: Tasks, Activity pages; action chips + approvals in chat
+- [ ] Firebase push (optional, for reminders set while the phone is offline for days)
 - [ ] Document upload → chunk → embed → search
 - [ ] Settings & privacy: retention, export, delete account
 - [ ] Memory / Documents screens (Android + web)
 
-## Phase 4 — Agentic intelligence
-- [ ] LangGraph orchestrator + router
-- [ ] Memory, Task, Research, Workflow, Context agents
-- [ ] Tool registry with risk levels, approval gate, audit log
-- [ ] Tasks, reminders, daily plans; reminder scheduler → FCM
-- [ ] Agent Activity + Approvals screens
 
 ## Phase 5 — Cross-device sync
 - [ ] WebSocket hub + event fan-out

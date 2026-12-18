@@ -4,7 +4,7 @@ import uuid
 
 from pydantic import BaseModel
 
-from app.schemas.chat import MessageOut
+from app.schemas.chat import ActionOut, ApprovalOut, MessageOut
 from app.schemas.memory import MemoryOut
 
 
@@ -18,3 +18,6 @@ class VoiceTurnOut(BaseModel):
     user_message: MessageOut
     assistant_message: MessageOut
     saved_memories: list[MemoryOut] = []
+    actions: list[ActionOut] = []
+    pending_approvals: list[ApprovalOut] = []
+    agent_run_id: uuid.UUID | None = None

@@ -27,6 +27,12 @@ class AuthInterceptor(private val store: TokenStore) : Interceptor {
   }
 }
 
+/** Tells the server the phone's time zone, so "tomorrow at 5" means the user's 5 pm. */
+class TimezoneInterceptor : Interceptor {
+  override fun intercept(chain: Interceptor.Chain): Response =
+    chain.proceed(chain.request().newBuilder().header("X-Orbit-Timezone", java.util.TimeZone.getDefault().id).build())
+}
+
 /** Exchanges a refresh token for a new pair. Returns null when the server rejects it. */
 fun interface TokenRefresher {
   @Throws(IOException::class) fun refresh(refreshToken: String): Session?

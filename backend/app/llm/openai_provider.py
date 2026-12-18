@@ -8,7 +8,7 @@ from typing import Any
 
 from openai import AsyncOpenAI
 
-from app.llm.base import ChatTurn, LLMError, LLMResponse
+from app.llm.base import ChatTurn, LLMError, LLMResponse, ToolCall, ToolStep
 
 logger = logging.getLogger("orbit.llm.openai")
 
@@ -49,3 +49,35 @@ class OpenAIProvider:
         if not text:
             raise LLMError("OpenAI returned an empty response.")
         return LLMResponse(text=text, model=getattr(response, "model", None) or self._model)
+
+    async def tool_step(self, *, instructions: str, items: list[dict], tools: list[dict]) -> ToolStep:
+        """One step of a tool-using agent (Responses API, function tools, nothing stored at OpenAI).
+
+        `items` is the running transcript: messages, then the model's previous output items and our
+        function_call_output items. Reasoning items come back encrypted so they can be replayed.
+        """
+        request: dict[str, Any] = {
+            "model": self._model,
+            "instructions": instructions,
+            "input": items,
+            "tools": tools,
+            "store": False,
+            "include": ["reasoning.encrypted_content"],
+        }
+        if self._reasoning_effort:
+            request["reasoning"] = {"effort": self._reasoning_effort}
+        try:
+            response = await self._client.responses.create(**request)
+        except Exception as exc:
+            logger.warning("OpenAI tool step failed: %s", type(exc).__name__)
+            raise LLMError("OpenAI request failed.") from exc
+
+        out_items: list[dict] = []
+        calls: list[ToolCall] = []
+        for item in response.output or []:
+            data = item.model_dump(exclude_none=True) if hasattr(item, "model_dump") else dict(item)
+            out_items.append(data)
+            if data.get("type") == "function_call":
+                calls.append(ToolCall(call_id=data["call_id"], name=data["name"], arguments=data.get("arguments") or "{}"))
+        text = (getattr(response, "output_text", "") or "").strip()
+        return ToolStep(text=text, tool_calls=calls, items=out_items, model=getattr(response, "model", None) or self._model)

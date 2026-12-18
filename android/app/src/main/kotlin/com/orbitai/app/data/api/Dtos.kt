@@ -59,6 +59,8 @@ data class ChatResponse(
   @SerialName("conversation_id") val conversationId: String,
   @SerialName("user_message") val userMessage: MessageDto,
   @SerialName("assistant_message") val assistantMessage: MessageDto,
+  val actions: List<ActionDto> = emptyList(),
+  @SerialName("pending_approvals") val pendingApprovals: List<PendingApprovalDto> = emptyList(),
 )
 
 @Serializable
@@ -91,6 +93,8 @@ data class VoiceTurnDto(
   @SerialName("conversation_id") val conversationId: String,
   @SerialName("user_message") val userMessage: MessageDto,
   @SerialName("assistant_message") val assistantMessage: MessageDto,
+  val actions: List<ActionDto> = emptyList(),
+  @SerialName("pending_approvals") val pendingApprovals: List<PendingApprovalDto> = emptyList(),
 )
 
 @Serializable data class SpeakRequest(val text: String, val voice: String? = null)

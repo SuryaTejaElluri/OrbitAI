@@ -47,6 +47,39 @@ interface OrbitApi {
 
   @POST("devices") suspend fun registerDevice(@Body body: DeviceRequest): DeviceDto
 
+  // ---- Memory ----
+  @GET("memories") suspend fun memories(@Query("query") query: String? = null, @Query("limit") limit: Int = 100): MemoryListDto
+
+  @POST("memories") suspend fun createMemory(@Body body: MemoryCreate): MemoryDto
+
+  @PATCH("memories/{id}") suspend fun patchMemory(@Path("id") id: String, @Body body: MemoryPatch): MemoryDto
+
+  @DELETE("memories/{id}") suspend fun deleteMemory(@Path("id") id: String): Response<Unit>
+
+  @GET("memories/suggestions") suspend fun suggestions(): List<SuggestionDto>
+
+  @POST("memories/suggestions/{id}/accept") suspend fun acceptSuggestion(@Path("id") id: String): MemoryDto
+
+  @POST("memories/suggestions/{id}/reject") suspend fun rejectSuggestion(@Path("id") id: String): Response<Unit>
+
+  // ---- Tasks ----
+  @GET("tasks") suspend fun tasks(@Query("status") status: String = "todo"): List<TaskDto>
+
+  @POST("tasks") suspend fun createTask(@Body body: TaskCreate): TaskDto
+
+  @PATCH("tasks/{id}") suspend fun patchTask(@Path("id") id: String, @Body body: TaskPatch): TaskDto
+
+  @DELETE("tasks/{id}") suspend fun deleteTask(@Path("id") id: String): Response<Unit>
+
+  // ---- Agents ----
+  @GET("agent-runs") suspend fun agentRuns(@Query("limit") limit: Int = 30): List<AgentRunDto>
+
+  @GET("approvals") suspend fun approvals(@Query("status") status: String = "pending"): List<ApprovalDto>
+
+  @POST("approvals/{id}/approve") suspend fun approve(@Path("id") id: String): ApprovalDto
+
+  @POST("approvals/{id}/reject") suspend fun reject(@Path("id") id: String): ApprovalDto
+
   /** Natural voice: raw 24 kHz 16-bit mono PCM, streamed. */
   @Streaming @POST("voice/speak") suspend fun speak(@Body body: SpeakRequest): ResponseBody
 }

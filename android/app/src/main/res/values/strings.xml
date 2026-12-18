@@ -5,6 +5,8 @@
     <string name="talk_notification_text">Tap to ask something hands-free</string>
     <string name="talk_channel_name">Talk shortcut</string>
     <string name="listening_title">OrbitAI is listening</string>
+    <string name="reminder_title">OrbitAI reminder</string>
+    <string name="reminders_channel">Task reminders</string>
     <string name="listening_channel_name">Listening indicator</string>
     <string name="talk_channel_description">A quiet, always-available button to start talking to OrbitAI.</string>
 </resources>

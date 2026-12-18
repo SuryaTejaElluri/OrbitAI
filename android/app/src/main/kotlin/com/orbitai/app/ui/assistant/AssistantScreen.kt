@@ -73,7 +73,7 @@ private val suggestions =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssistantScreen(container: AppContainer, conversationId: String?, onShowHistory: () -> Unit, onNewChat: () -> Unit) {
-  val vm: AssistantViewModel = viewModel { AssistantViewModel(container.chatRepository, conversationId) }
+  val vm: AssistantViewModel = viewModel { AssistantViewModel(container.chatRepository, conversationId, container.workspace) }
   val state by vm.state.collectAsStateWithLifecycle()
   val listState = rememberLazyListState()
 
@@ -116,6 +116,9 @@ fun AssistantScreen(container: AppContainer, conversationId: String?, onShowHist
             items(state.messages, key = { it.id }) { message ->
               if (message.fromUser) UserBubble(message.content) else AssistantMessage(message.content)
             }
+            if (state.actions.isNotEmpty() && !state.sending) {
+              item(key = "actions") { ActionChips(state.actions) }
+            }
             if (state.sending) item(key = "thinking") { Thinking() }
           }
       }
@@ -128,6 +131,20 @@ fun AssistantScreen(container: AppContainer, conversationId: String?, onShowHist
         actionLabel = "Dismiss",
         onAction = vm::dismissError,
       )
+    }
+
+    state.notice?.let {
+      Text(it, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.secondary, modifier = Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs))
+    }
+    state.approvals.forEach { approval ->
+      com.orbitai.app.ui.components.OrbitCard(Modifier.padding(horizontal = Spacing.screen, vertical = Spacing.xs)) {
+        Text("OrbitAI needs your OK", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.primary)
+        Text(approval.summary, style = MaterialTheme.typography.bodyLarge)
+        Row(horizontalArrangement = Arrangement.spacedBy(Spacing.sm), modifier = Modifier.padding(top = Spacing.sm)) {
+          androidx.compose.material3.Button(onClick = { vm.decide(approval, true) }) { Text("Approve") }
+          androidx.compose.material3.OutlinedButton(onClick = { vm.decide(approval, false) }) { Text("Reject") }
+        }
+      }
     }
 
     Composer(value = state.input, onValueChange = vm::setInput, canSend = state.canSend, sending = state.sending, onSend = { vm.send() })
@@ -185,6 +202,21 @@ private fun AssistantMessage(text: String) {
   Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
     OrbitOrb(28.dp, Modifier.padding(top = 2.dp))
     MarkdownText(text, Modifier.weight(1f))
+  }
+}
+
+private val agentNames = mapOf("memory" to "Memory", "task" to "Tasks", "research" to "Research", "workflow" to "Workflow")
+
+@OptIn(ExperimentalLayoutApi::class)
+@Composable
+private fun ActionChips(actions: List<com.orbitai.app.data.api.ActionDto>) {
+  FlowRow(Modifier.padding(start = 40.dp), horizontalArrangement = Arrangement.spacedBy(Spacing.xs), verticalArrangement = Arrangement.spacedBy(Spacing.xs)) {
+    actions.filter { it.tool !in setOf("list_tasks", "search_memories") }.forEach { a ->
+      com.orbitai.app.ui.components.StatusChip(
+        "${agentNames[a.agent] ?: a.agent}: ${a.summary.ifBlank { a.tool }}".take(60),
+        com.orbitai.app.ui.workspace.toneFor(a.status),
+      )
+    }
   }
 }
 

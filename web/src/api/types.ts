@@ -22,10 +22,110 @@ export interface Message {
   created_at: string
 }
 
+export interface Action {
+  tool: string
+  agent: string
+  status: 'success' | 'failed' | 'awaiting_approval' | 'suggested' | string
+  summary: string
+}
+
+export interface PendingApproval {
+  id: string
+  tool: string
+  agent: string
+  summary: string
+  risk: string
+}
+
 export interface ChatResponse {
   conversation_id: string
   user_message: Message
   assistant_message: Message
+  actions?: Action[]
+  pending_approvals?: PendingApproval[]
+}
+
+export interface Memory {
+  id: string
+  content: string
+  kind: string
+  importance: number
+  pinned: boolean
+  source: string
+  created_at: string
+  score?: number | null
+}
+
+export interface MemoryList {
+  items: Memory[]
+  total: number
+}
+
+export interface Suggestion {
+  id: string
+  content: string
+  kind: string
+  reason: string | null
+  created_at: string
+}
+
+export interface DocumentInfo {
+  id: string
+  filename: string
+  mime_type: string
+  size_bytes: number
+  chunk_count: number
+  char_count: number
+  created_at: string
+}
+
+export interface Passage {
+  document_id: string
+  filename: string
+  part: number
+  content: string
+  score: number
+}
+
+export interface Task {
+  id: string
+  title: string
+  notes: string | null
+  status: 'todo' | 'done' | 'cancelled'
+  priority: 'low' | 'medium' | 'high' | 'urgent'
+  due_at: string | null
+  remind_at: string | null
+  source: string
+  created_at: string
+}
+
+export interface ToolExecution {
+  id: string
+  agent: string
+  tool_name: string
+  risk: string
+  status: string
+  result_summary: string | null
+  created_at: string
+}
+
+export interface AgentRun {
+  id: string
+  request: string
+  agents: string[]
+  status: string
+  steps: number
+  started_at: string
+  tools: ToolExecution[]
+}
+
+export interface ApprovalItem {
+  id: string
+  tool_name: string
+  summary: string
+  status: string
+  result_summary: string | null
+  created_at: string
 }
 
 export interface Conversation {

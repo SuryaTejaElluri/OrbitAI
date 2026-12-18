@@ -56,7 +56,11 @@ import kotlinx.coroutines.delay
 
 @Composable
 private fun rememberVoiceViewModel(container: AppContainer): VoiceViewModel =
-  viewModel { VoiceViewModel(container.newCapture(), container.speaker, container.voiceRepository, RouterFocus(container.audioRouter)) }
+  viewModel {
+    VoiceViewModel(container.newCapture(), container.speaker, container.voiceRepository, RouterFocus(container.audioRouter)) { turn ->
+      if (turn.actions.any { it.agent == "task" }) container.workspace.syncReminders() // "remind me at 5" rings on this phone
+    }
+  }
 
 /** Re-reads which earbuds are connected whenever the screen comes back or a turn changes phase. */
 @Composable
