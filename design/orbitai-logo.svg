@@ -1,0 +1,46 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 108 108" width="1024" height="1024">
+  <!-- OrbitAI logo (master). 108-unit grid = Android adaptive-icon grid; keep content inside the
+       central 66-unit circle so every launcher mask (circle, squircle, rounded square) shows it whole. -->
+  <defs>
+    <radialGradient id="space" cx="50%" cy="46%" r="62%">
+      <stop offset="0" stop-color="#2A1D57"/>
+      <stop offset="0.55" stop-color="#120D2A"/>
+      <stop offset="1" stop-color="#07070D"/>
+    </radialGradient>
+    <radialGradient id="glow" cx="54" cy="54" r="26" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#A78BFA" stop-opacity="0.45"/>
+      <stop offset="1" stop-color="#A78BFA" stop-opacity="0"/>
+    </radialGradient>
+    <linearGradient id="core" x1="38" y1="37" x2="70" y2="71" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B9A2FF"/>
+      <stop offset="0.55" stop-color="#7C8CF8"/>
+      <stop offset="1" stop-color="#22D3EE"/>
+    </linearGradient>
+    <radialGradient id="shine" cx="48" cy="46" r="10" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#FFFFFF" stop-opacity="0.55"/>
+      <stop offset="1" stop-color="#FFFFFF" stop-opacity="0"/>
+    </radialGradient>
+    <radialGradient id="starGlow" cx="0" cy="0" r="7" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#22D3EE" stop-opacity="0.75"/>
+      <stop offset="1" stop-color="#22D3EE" stop-opacity="0"/>
+    </radialGradient>
+  </defs>
+
+  <rect width="108" height="108" fill="url(#space)"/>
+  <circle cx="54" cy="54" r="26" fill="url(#glow)"/>
+
+  <g transform="rotate(-22 54 54)">
+    <!-- far half of the orbit (behind the core) -->
+    <path d="M23 54 A31 11 0 0 1 85 54" fill="none" stroke="#22D3EE" stroke-opacity="0.45" stroke-width="2.2" stroke-linecap="round"/>
+    <!-- core -->
+    <circle cx="54" cy="54" r="17" fill="url(#core)"/>
+    <circle cx="54" cy="54" r="17" fill="url(#shine)"/>
+    <!-- near half of the orbit (in front of the core) -->
+    <path d="M23 54 A31 11 0 0 0 85 54" fill="none" stroke="#22D3EE" stroke-width="2.4" stroke-linecap="round"/>
+    <!-- the star, riding the near side of the orbit -->
+    <g transform="translate(82.4 58.2)">
+      <circle r="7" fill="url(#starGlow)"/>
+      <path d="M0 -6.2 C0.9 -1.6 1.6 -0.9 6.2 0 C1.6 0.9 0.9 1.6 0 6.2 C-0.9 1.6 -1.6 0.9 -6.2 0 C-1.6 -0.9 -0.9 -1.6 0 -6.2 Z" fill="#FFFFFF"/>
+    </g>
+  </g>
+</svg>

@@ -11,7 +11,7 @@ from pydantic import BaseModel, ConfigDict, Field
 
 from app.speech.tts import PCM_SAMPLE_RATE, VOICES, TextToSpeech, TtsError
 
-from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
+from app.api.deps import ClientDep, CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
 from app.api.routes.chat import TimezoneHeader
 from app.core.config import Settings
 from app.core.errors import AppError
@@ -118,6 +118,7 @@ async def voice_turn(
     llm: LLMDep,
     settings: SettingsDep,
     embedder: EmbedderDep,
+    device: ClientDep,
     audio: Annotated[UploadFile, File(description="Recorded speech")],
     conversation_id: Annotated[uuid.UUID | None, Form()] = None,
     timezone: TimezoneHeader = None,
@@ -126,6 +127,7 @@ async def voice_turn(
     data, filename, content_type = await _read_audio(audio, settings)
     transcript = await _transcribe(get_stt(request), data, filename, content_type)
     reply = await chat_service.send_message(
-        db, llm, settings, user, message=transcript, conversation_id=conversation_id, channel="voice", embedder=embedder, tz=timezone
+        db, llm, settings, user, message=transcript, conversation_id=conversation_id, channel="voice", embedder=embedder, tz=timezone,
+        client=device.client, capabilities=device.capabilities, hub=device.hub,
     )
     return VoiceTurnOut(transcript=transcript, **reply.model_dump())

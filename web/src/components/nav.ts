@@ -31,7 +31,7 @@ export const primaryNav: NavItem[] = [
 
 export const systemNav: NavItem[] = [
   { to: '/agents', label: 'Agent Activity', icon: Bot },
-  { to: '/devices', label: 'Connected Devices', icon: MonitorSmartphone, phase: 'P5' },
+  { to: '/devices', label: 'Connected Devices', icon: MonitorSmartphone },
   { to: '/settings', label: 'Settings & Privacy', icon: Settings },
 ]
 

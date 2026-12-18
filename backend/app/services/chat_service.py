@@ -17,7 +17,7 @@ from app.llm import ChatTurn, LLMError, LLMNotConfiguredError, LLMProvider
 from app.embeddings import Embedder
 from app.models import AgentRun, Conversation, Memory, Message, User
 from app.agents.graph import run_agent
-from app.schemas.chat import ActionOut, ApprovalOut, ChatResponse, MessageOut
+from app.schemas.chat import ActionOut, ApprovalOut, ChatResponse, DeviceActionOut, MessageOut
 from app.services.task_service import zone
 from app.schemas.memory import MemoryOut
 from app.services import memory_policy, memory_service
@@ -35,7 +35,7 @@ Honesty rules:
 - You have a long-term memory of things the user explicitly asked you to remember. The relevant ones
   are listed below with the date they were saved. Use them naturally when they help. Never claim to
   remember anything that isn't listed or in this conversation.
-- Timed reminders, tasks and device control are not active yet. If asked to remind the user at a time,
+- Timed reminders, tasks and device control are not available in this mode. If asked to remind the user at a time,
   say it's saved as a memory and that timed reminders are coming soon. Never claim to have scheduled
   anything.
 - Do not invent facts about the user.
@@ -83,6 +83,9 @@ async def send_message(
     channel: str,
     embedder: Embedder | None = None,
     tz: str | None = None,
+    client: str | None = None,
+    capabilities: frozenset[str] = frozenset(),
+    hub=None,
 ) -> ChatResponse:
     conversation: Conversation | None = None
     history: list[ChatTurn] = []
@@ -106,6 +109,7 @@ async def send_message(
     saved_out: list[MemoryOut] = []
     actions: list[ActionOut] = []
     approvals: list[ApprovalOut] = []
+    device_actions: list[DeviceActionOut] = []
     agent_run_id: uuid.UUID | None = None
 
     try:
@@ -121,11 +125,15 @@ async def send_message(
                 style=VOICE_STYLE if channel == "voice" else TEXT_STYLE,
                 tz=zone(tz),
                 conversation_id=existing_conversation_id,
+                client=client,
+                capabilities=capabilities,
+                hub=hub,
             )
             reply_text, reply_model, agent_run_id = result.text, result.model, result.run_id
             saved_out = [MemoryOut.model_validate(m) for m in result.saved_memories]
             actions = [ActionOut(**a) for a in result.actions]
             approvals = [ApprovalOut(**a) for a in result.approvals]
+            device_actions = [DeviceActionOut(**a) for a in result.device_actions]
         else:
             # Providers without tool calling: explicit-memory policy + recall, single reply.
             saved: list[Memory] = []
@@ -195,5 +203,6 @@ async def send_message(
         saved_memories=saved_out,
         actions=actions,
         pending_approvals=approvals,
+        device_actions=device_actions,
         agent_run_id=agent_run_id,
     )

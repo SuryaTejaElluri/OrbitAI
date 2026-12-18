@@ -20,6 +20,8 @@ android {
     versionName = "0.1.0"
     buildConfigField("String", "API_BASE_URL", "\"$apiBaseUrl\"")
     testInstrumentationRunner = "androidx.test.runner.AndroidJUnitRunner"
+    // Phones (arm64) and the emulator (x86_64): keeps the offline speech engine small.
+    ndk { abiFilters += listOf("arm64-v8a", "x86_64") }
   }
 
   buildTypes {
@@ -86,11 +88,15 @@ dependencies {
   implementation(libs.okhttp.logging)
   implementation(libs.kotlinx.serialization.json)
   implementation(libs.androidx.datastore.preferences)
+  // Reminder sync in the background; offline "Hey Orbit" detection (Vosk, on-device)
+  implementation(libs.androidx.work.runtime.ktx)
+  implementation(libs.vosk.android)
 
   // Local tests: jUnit, coroutines, mock HTTP server
   testImplementation(libs.junit)
   testImplementation(libs.kotlinx.coroutines.test)
   testImplementation(libs.okhttp.mockwebserver)
+  testImplementation("org.json:json:20261213") // real JSON parsing in local tests (Android's is a stub)
 
   // Instrumented tests: jUnit rules and runners
   androidTestImplementation(libs.androidx.test.core)

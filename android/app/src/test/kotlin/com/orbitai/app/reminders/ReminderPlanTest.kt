@@ -27,4 +27,11 @@ class ReminderPlanTest {
     assertEquals(listOf("future", "offset"), planned.map { it.id })
     assertEquals(OffsetDateTime.parse("2026-12-19T11:30:00Z").toInstant().toEpochMilli(), planned[1].atMillis) // 17:00 IST = 11:30 UTC
   }
+
+  @Test
+  fun `scheduled calls keep the contact for the reminder's Call button`() {
+    val call = TaskDto("c", "Call Priya", status = "todo", priority = "medium", remindAt = "2026-12-19T11:30:00Z", action = com.orbitai.app.data.api.TaskActionDto("call", "Priya"))
+    val planned = ReminderScheduler.plan(listOf(call, task("plain", "2026-12-19T11:30:00Z")), now)
+    assertEquals(listOf("Priya", null), planned.map { it.callContact })
+  }
 }

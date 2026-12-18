@@ -9,4 +9,13 @@
     <string name="reminders_channel">Task reminders</string>
     <string name="listening_channel_name">Listening indicator</string>
     <string name="talk_channel_description">A quiet, always-available button to start talking to OrbitAI.</string>
+    <string name="wake_channel">Hey Orbit</string>
+    <string name="wake_listening_title">Listening for “Hey Orbit”</string>
+    <string name="wake_listening_text">Only while your earbuds are connected. Nothing is recorded or sent until you say it.</string>
+    <string name="wake_pause">Pause</string>
+    <string name="wake_tap_title">Earbuds connected</string>
+    <string name="wake_tap_text">Tap to turn on “Hey Orbit”</string>
+    <string name="wake_heard_title">“Hey Orbit” heard</string>
+    <string name="wake_heard_text">Tap to talk to OrbitAI</string>
+    <string name="reminder_call">Call %1$s</string>
 </resources>

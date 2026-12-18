@@ -36,7 +36,14 @@ data class TaskDto(
   @SerialName("due_at") val dueAt: String? = null,
   @SerialName("remind_at") val remindAt: String? = null,
   val source: String = "manual",
-)
+  /** e.g. {"type": "call", "contact": "Priya"}: the reminder offers a Call button. */
+  val action: TaskActionDto? = null,
+) {
+  val callContact: String?
+    get() = action?.takeIf { it.type == "call" }?.contact
+}
+
+@Serializable data class TaskActionDto(val type: String, val contact: String? = null)
 
 @Serializable
 data class TaskCreate(val title: String, val priority: String = "medium", @SerialName("due_at") val dueAt: String? = null, @SerialName("remind_at") val remindAt: String? = null)
@@ -44,6 +51,19 @@ data class TaskCreate(val title: String, val priority: String = "medium", @Seria
 @Serializable data class TaskPatch(val status: String? = null)
 
 @Serializable data class ActionDto(val tool: String, val agent: String, val status: String, val summary: String)
+
+/** "open_app" (target = app name as said) or "call" (target = contact name, looked up on this phone). */
+@Serializable data class DeviceActionDto(val type: String, val target: String)
+
+@Serializable
+data class DocumentDto(
+  val id: String,
+  val filename: String,
+  @SerialName("mime_type") val mimeType: String,
+  @SerialName("size_bytes") val sizeBytes: Long,
+  @SerialName("chunk_count") val chunkCount: Int,
+  @SerialName("created_at") val createdAt: String,
+)
 
 @Serializable data class PendingApprovalDto(val id: String, val tool: String, val agent: String, val summary: String, val risk: String)
 

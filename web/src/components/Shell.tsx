@@ -1,4 +1,7 @@
+import { useEffect } from 'react'
 import { NavLink, Outlet } from 'react-router'
+import { api } from '../api/client'
+import { startLive, stopLive } from '../api/live'
 import { useAuth } from '../auth/AuthContext'
 import { mobileNav, primaryNav, systemNav, type NavItem } from './nav'
 import { Chip, Orb } from './ui'
@@ -22,6 +25,14 @@ function SideLink({ item }: { item: NavItem }) {
 export function Shell() {
   const { user } = useAuth()
   const name = user?.display_name || user?.email?.split('@')[0] || ''
+
+  // Live sync with the user's other devices while the dashboard is open; listed under Devices.
+  useEffect(() => {
+    if (!user) return
+    api.registerThisBrowser().catch(() => undefined)
+    startLive()
+    return stopLive
+  }, [user])
 
   return (
     <div className="shell">

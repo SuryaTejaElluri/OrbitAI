@@ -18,6 +18,7 @@ import androidx.core.content.edit
 import com.orbitai.app.MainActivity
 import com.orbitai.app.R
 import com.orbitai.app.data.api.TaskDto
+import com.orbitai.app.device.CallActivity
 import java.time.OffsetDateTime
 
 /**
@@ -29,14 +30,15 @@ class ReminderScheduler(private val context: Context) {
   private val alarms = context.getSystemService(AlarmManager::class.java)
   private val prefs = context.getSharedPreferences("orbit_reminders", Context.MODE_PRIVATE)
 
-  data class Planned(val id: String, val title: String, val atMillis: Long)
+  /** [callContact]: the reminder offers a "Call <name>" button. */
+  data class Planned(val id: String, val title: String, val atMillis: Long, val callContact: String? = null)
 
   /** Pure: which reminders should exist now. */
   companion object {
     fun plan(tasks: List<TaskDto>, nowMillis: Long): List<Planned> =
       tasks.mapNotNull { t ->
         val at = t.remindAt?.let { runCatching { OffsetDateTime.parse(it).toInstant().toEpochMilli() }.getOrNull() }
-        if (t.status == "todo" && at != null && at > nowMillis) Planned(t.id, t.title, at) else null
+        if (t.status == "todo" && at != null && at > nowMillis) Planned(t.id, t.title, at, t.callContact) else null
       }
 
     const val CHANNEL = "task_reminders"
@@ -49,8 +51,14 @@ class ReminderScheduler(private val context: Context) {
     wanted.values.forEach { schedule(it) }
     prefs.edit {
       putStringSet("ids", wanted.keys)
-      wanted.values.forEach { putString("r_${it.id}", "${it.atMillis}|${it.title}") }
-      (previous - wanted.keys).forEach { remove("r_$it") }
+      wanted.values.forEach {
+        putString("r_${it.id}", "${it.atMillis}|${it.title}")
+        if (it.callContact != null) putString("c_${it.id}", it.callContact) else remove("c_${it.id}")
+      }
+      (previous - wanted.keys).forEach {
+        remove("r_$it")
+        remove("c_$it")
+      }
     }
   }
 
@@ -59,21 +67,21 @@ class ReminderScheduler(private val context: Context) {
     val now = System.currentTimeMillis()
     prefs.getStringSet("ids", emptySet()).orEmpty().forEach { id ->
       val (at, title) = prefs.getString("r_$id", null)?.split("|", limit = 2) ?: return@forEach
-      at.toLongOrNull()?.takeIf { it > now }?.let { schedule(Planned(id, title, it)) }
+      at.toLongOrNull()?.takeIf { it > now }?.let { schedule(Planned(id, title, it, prefs.getString("c_$id", null))) }
     }
   }
 
-  private fun intent(id: String, title: String?): PendingIntent =
+  private fun intent(id: String, title: String?, callContact: String? = null): PendingIntent =
     PendingIntent.getBroadcast(
       context,
       id.hashCode(),
-      Intent(context, ReminderReceiver::class.java).setAction("com.orbitai.app.REMINDER").putExtra("id", id).putExtra("title", title),
+      Intent(context, ReminderReceiver::class.java).setAction("com.orbitai.app.REMINDER").putExtra("id", id).putExtra("title", title).putExtra("call", callContact),
       PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
     )
 
   @SuppressLint("ScheduleExactAlarm") // checked with canScheduleExactAlarms()
   private fun schedule(r: Planned) {
-    val pi = intent(r.id, r.title)
+    val pi = intent(r.id, r.title, r.callContact)
     val exact = Build.VERSION.SDK_INT < Build.VERSION_CODES.S || alarms.canScheduleExactAlarms()
     if (exact) alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi)
     else alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, r.atMillis, pi) // within a few minutes
@@ -103,6 +111,13 @@ class ReminderReceiver : BroadcastReceiver() {
         .setAutoCancel(true)
         .setCategory(NotificationCompat.CATEGORY_REMINDER)
         .setPriority(NotificationCompat.PRIORITY_HIGH)
+        .apply {
+          intent.getStringExtra("call")?.let { name ->
+            // Tapping "Call" is the confirmation: it calls straight away (contact looked up on the phone).
+            val call = PendingIntent.getActivity(context, id.hashCode() + 1, CallActivity.intent(context, name, immediate = true), PendingIntent.FLAG_IMMUTABLE)
+            addAction(R.drawable.ic_stat_orbit, context.getString(R.string.reminder_call, name), call)
+          }
+        }
         .build()
     NotificationManagerCompat.from(context).notify(id.hashCode(), notification)
   }

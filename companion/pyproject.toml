@@ -1,0 +1,21 @@
+[project]
+name = "orbit-companion"
+version = "0.1.0"
+description = "OrbitAI Windows companion: reminders as notifications, approved local apps, live sync."
+requires-python = ">=3.11"
+dependencies = [
+    "httpx>=0.27",
+    "websockets>=13",
+    "keyring>=25",
+    "pystray>=0.19",
+    "pillow>=11",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8.0", "pytest-asyncio>=0.24"]
+
+[tool.setuptools.packages.find]
+include = ["orbit_companion*"]
+
+[tool.pytest.ini_options]
+asyncio_mode = "auto"

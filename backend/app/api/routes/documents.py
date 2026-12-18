@@ -9,7 +9,7 @@ from typing import Annotated
 from fastapi import APIRouter, File, Response, UploadFile, status
 from pydantic import BaseModel, ConfigDict, Field
 
-from app.api.deps import CurrentUser, DbSession, EmbedderDep
+from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep
 from app.services import document_service
 
 router = APIRouter(prefix="/documents", tags=["documents"])
@@ -43,9 +43,10 @@ class PassageOut(BaseModel):
 
 
 @router.post("", response_model=DocumentOut, status_code=status.HTTP_201_CREATED)
-async def upload(user: CurrentUser, db: DbSession, embedder: EmbedderDep, file: Annotated[UploadFile, File()]) -> DocumentOut:
+async def upload(user: CurrentUser, db: DbSession, embedder: EmbedderDep, llm: LLMDep, file: Annotated[UploadFile, File()]) -> DocumentOut:
     data = await file.read(document_service.MAX_BYTES + 1)
-    document = await document_service.ingest(db, embedder, user.id, file.filename or "document", file.content_type, data)
+    ocr = getattr(llm, "read_images", None)  # scanned PDFs: page pictures -> text
+    document = await document_service.ingest(db, embedder, user.id, file.filename or "document", file.content_type, data, ocr=ocr)
     return DocumentOut.model_validate(document)
 
 

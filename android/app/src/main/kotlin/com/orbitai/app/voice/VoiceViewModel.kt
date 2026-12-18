@@ -86,7 +86,7 @@ class VoiceViewModel(
     _state.update {
       it.copy(phase = VoicePhase.Speaking, heard = turn.transcript, reply = reply, conversationId = turn.conversationId, turns = it.turns + 1)
     }
-    runCatching { afterTurn(turn) }
+    runCatching { afterTurn(turn) } // e.g. open the app / start the call the user asked for
     speaker.speak(reply)
     _state.update { it.copy(phase = VoicePhase.Idle) }
   }
@@ -127,9 +127,15 @@ interface AudioFocus {
 }
 
 class RouterFocus(private val router: AudioRouter) : AudioFocus {
-  override fun acquire() = router.requestFocus()
+  override fun acquire() {
+    com.orbitai.app.wake.MicArbiter.voiceStarted() // "Hey Orbit" lets go of the microphone
+    router.requestFocus()
+  }
 
-  override fun release() = router.abandonFocus()
+  override fun release() {
+    router.abandonFocus()
+    com.orbitai.app.wake.MicArbiter.voiceEnded()
+  }
 }
 
 /** Voice preferences (not secret). */
@@ -150,6 +156,21 @@ class VoicePrefs(context: Context) {
   var voiceName: String
     get() = prefs.getString("voice_name", "coral") ?: "coral"
     set(value) = prefs.edit { putString("voice_name", value) }
+
+  /** "Hey Orbit" wake phrase while Bluetooth earbuds are connected. */
+  var heyOrbit: Boolean
+    get() = prefs.getBoolean("hey_orbit", false)
+    set(value) = prefs.edit { putBoolean("hey_orbit", value) }
+
+  /** Paused from the notification: stays off until the earbuds reconnect. */
+  var heyOrbitPausedUntilReconnect: Boolean
+    get() = prefs.getBoolean("hey_orbit_paused", false)
+    set(value) = prefs.edit { putBoolean("hey_orbit_paused", value) }
+
+  /** The first-run permissions screen was shown. */
+  var permissionsIntroDone: Boolean
+    get() = prefs.getBoolean("permissions_intro", false)
+    set(value) = prefs.edit { putBoolean("permissions_intro", value) }
 
   /** Show a persistent "Talk to OrbitAI" notification. */
   var talkNotification: Boolean

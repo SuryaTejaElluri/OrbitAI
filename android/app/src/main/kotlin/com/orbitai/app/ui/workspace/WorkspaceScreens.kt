@@ -18,6 +18,7 @@ import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.filled.ArrowBack
+import androidx.compose.material.icons.outlined.Call
 import androidx.compose.material.icons.outlined.CheckCircleOutline
 import androidx.compose.material.icons.outlined.DeleteOutline
 import androidx.compose.material.icons.outlined.PushPin
@@ -68,7 +69,7 @@ import kotlinx.coroutines.launch
 
 /** Load-on-open state with a reload function and error message. */
 @Composable
-private fun <T> rememberLoad(key: Any?, load: suspend () -> T): Triple<T?, String?, () -> Unit> {
+fun <T> rememberLoad(key: Any?, load: suspend () -> T): Triple<T?, String?, () -> Unit> {
   var data by remember { mutableStateOf<T?>(null) }
   var error by remember { mutableStateOf<String?>(null) }
   var version by remember { mutableStateOf(0) }
@@ -83,9 +84,15 @@ private fun <T> rememberLoad(key: Any?, load: suspend () -> T): Triple<T?, Strin
   return Triple(data, error) { version++ }
 }
 
+/** Reload when another device changes one of these topics (live sync). */
+@Composable
+fun LiveRefresh(container: AppContainer, vararg topics: String, reload: () -> Unit) {
+  LaunchedEffect(Unit) { container.liveSync.changes.collect { changed -> if (topics.any { it in changed }) reload() } }
+}
+
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
-private fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
+fun Screen(title: String, onBack: (() -> Unit)?, content: @Composable () -> Unit) {
   Column(Modifier.fillMaxSize()) {
     TopAppBar(
       title = { Text(title) },
@@ -107,6 +114,10 @@ fun MemoryScreen(container: AppContainer) {
   var message by remember { mutableStateOf<String?>(null) }
   val (memories, error, reload) = rememberLoad(query) { repo.memories(query) }
   val (suggestions, _, reloadSuggestions) = rememberLoad(Unit) { repo.suggestions() }
+  LiveRefresh(container, "memories") {
+    reload()
+    reloadSuggestions()
+  }
   fun act(block: suspend () -> Unit) = scope.launch {
     try {
       block()
@@ -192,6 +203,7 @@ fun TasksScreen(container: AppContainer, onBack: () -> Unit) {
   var time by remember { mutableStateOf("") }
   var message by remember { mutableStateOf<String?>(null) }
   val (tasks, error, reload) = rememberLoad(Unit) { repo.tasks() }
+  LiveRefresh(container, "tasks", reload = reload)
   var canNotify by remember {
     mutableStateOf(Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU || ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED)
   }
@@ -250,6 +262,11 @@ fun TasksScreen(container: AppContainer, onBack: () -> Unit) {
               val due = formatLocal(t.dueAt)
               val details = listOfNotNull(due?.let { "Due $it" }, t.remindAt?.let { "🔔" }, t.priority.takeIf { it != "medium" }).joinToString(" · ")
               if (details.isNotEmpty()) Text(details, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+            }
+            t.callContact?.let { name ->
+              IconButton(onClick = { context.startActivity(com.orbitai.app.device.CallActivity.intent(context, name)) }) {
+                Icon(Icons.Outlined.Call, contentDescription = "Call $name", tint = MaterialTheme.colorScheme.secondary)
+              }
             }
             IconButton(onClick = { act { repo.deleteTask(t.id) } }) {
               Icon(Icons.Outlined.DeleteOutline, contentDescription = "Delete task", tint = MaterialTheme.colorScheme.onSurfaceVariant)

@@ -53,7 +53,7 @@ class AppContainer(context: Context) {
     baseClient
       .newBuilder()
       .addInterceptor(AuthInterceptor(tokenStore))
-      .addInterceptor(TimezoneInterceptor())
+      .addInterceptor(TimezoneInterceptor { installationIdOrEmpty() })
       .authenticator(TokenAuthenticator(tokenStore, HttpTokenRefresher(baseClient, baseUrl)))
       .apply {
         if (BuildConfig.DEBUG) {
@@ -75,6 +75,9 @@ class AppContainer(context: Context) {
   val chatRepository = ChatRepository(api)
   val voiceRepository = VoiceRepository(api)
   val deviceRegistrar = DeviceRegistrar(context.applicationContext, api)
+  val deviceActions = com.orbitai.app.device.DeviceActions(context.applicationContext)
+  val wakeModel = com.orbitai.app.wake.WakeModel(context.applicationContext)
+  val liveSync by lazy { com.orbitai.app.sync.LiveSync(baseClient, baseUrl, tokenStore, { deviceRegistrar.installationId }) }
   val workspace = WorkspaceRepository(api, ReminderScheduler(context.applicationContext))
 
   // Voice: Android's audio routing; replies in OrbitAI's natural voice, or the phone's own (free) voice.
@@ -91,4 +94,8 @@ class AppContainer(context: Context) {
   fun newCapture(): SpeechCapture = MicCapture(appContext, audioRouter)
 
   private val appContext = context.applicationContext
+
+  private val devicePrefs = context.getSharedPreferences("orbit_device", Context.MODE_PRIVATE)
+
+  private fun installationIdOrEmpty(): String = devicePrefs.getString("installation_id", null).orEmpty()
 }

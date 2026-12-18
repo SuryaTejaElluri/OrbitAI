@@ -80,6 +80,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
         Field("App version", BuildConfig.VERSION_NAME + if (BuildConfig.DEBUG) " (debug)" else "")
       }
       VoiceSettings(container)
+      com.orbitai.app.ui.workspace.HeyOrbitCard(container)
       OrbitCard {
         SectionLabel("Privacy")
         Text(

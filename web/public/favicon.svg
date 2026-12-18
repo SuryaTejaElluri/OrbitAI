@@ -1,12 +1,21 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="18 18 72 72">
+  <!-- OrbitAI favicon: the app logo, cropped tighter so it stays legible at 16-32 px. -->
   <defs>
-    <linearGradient id="g" x1="0" y1="0" x2="1" y2="1">
-      <stop offset="0" stop-color="#a78bfa"/>
-      <stop offset="1" stop-color="#22d3ee"/>
+    <radialGradient id="space" cx="54" cy="50" r="50" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#2A1D57"/>
+      <stop offset="1" stop-color="#07070D"/>
+    </radialGradient>
+    <linearGradient id="core" x1="38" y1="37" x2="70" y2="71" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#B9A2FF"/>
+      <stop offset="0.55" stop-color="#7C8CF8"/>
+      <stop offset="1" stop-color="#22D3EE"/>
     </linearGradient>
   </defs>
-  <rect width="64" height="64" rx="16" fill="#07070d"/>
-  <circle cx="32" cy="32" r="13" fill="url(#g)"/>
-  <circle cx="32" cy="32" r="22" fill="none" stroke="#22d3ee" stroke-opacity=".45" stroke-width="2.5"/>
-  <circle cx="51" cy="21" r="3.5" fill="#22d3ee"/>
+  <rect x="18" y="18" width="72" height="72" rx="16" fill="url(#space)"/>
+  <g transform="rotate(-22 54 54)">
+    <path d="M23 54 A31 11 0 0 1 85 54" fill="none" stroke="#22D3EE" stroke-opacity="0.5" stroke-width="3" stroke-linecap="round"/>
+    <circle cx="54" cy="54" r="17" fill="url(#core)"/>
+    <path d="M23 54 A31 11 0 0 0 85 54" fill="none" stroke="#22D3EE" stroke-width="3.2" stroke-linecap="round"/>
+    <path transform="translate(82.4 58.2) scale(1.25)" d="M0 -6.2 C0.9 -1.6 1.6 -0.9 6.2 0 C1.6 0.9 0.9 1.6 0 6.2 C-0.9 1.6 -1.6 0.9 -6.2 0 C-1.6 -0.9 -0.9 -1.6 0 -6.2 Z" fill="#FFFFFF"/>
+  </g>
 </svg>

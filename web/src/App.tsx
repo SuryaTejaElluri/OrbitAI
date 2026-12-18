@@ -7,7 +7,7 @@ import { ComingSoonPage, MorePage, features } from './pages/ComingSoon'
 import { DashboardPage } from './pages/Dashboard'
 import { SettingsPage } from './pages/Settings'
 import { SignInPage } from './pages/SignIn'
-import { ActivityPage, DocumentsPage, MemoryPage, TasksPage } from './pages/Workspace'
+import { ActivityPage, DevicesPage, DocumentsPage, MemoryPage, TasksPage } from './pages/Workspace'
 
 export function App() {
   const { status } = useAuth()
@@ -31,8 +31,9 @@ export function App() {
         <Route path="tasks" element={<TasksPage />} />
         <Route path="research" element={<DocumentsPage />} />
         <Route path="agents" element={<ActivityPage />} />
+        <Route path="devices" element={<DevicesPage />} />
         {Object.entries(features)
-          .filter(([path]) => path === 'voice' || path === 'devices')
+          .filter(([path]) => path === 'voice')
           .map(([path, feature]) => (
             <Route key={path} path={path} element={<ComingSoonPage feature={feature} />} />
           ))}

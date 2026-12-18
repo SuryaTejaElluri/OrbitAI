@@ -27,10 +27,23 @@ class AuthInterceptor(private val store: TokenStore) : Interceptor {
   }
 }
 
-/** Tells the server the phone's time zone, so "tomorrow at 5" means the user's 5 pm. */
-class TimezoneInterceptor : Interceptor {
+/**
+ * Tells the server the phone's time zone (so "tomorrow at 5" means the user's 5 pm), that this is the
+ * Android app, what it can do by itself (open apps, place calls), and which installation is asking (so
+ * live-sync hints about our own changes can be told apart).
+ */
+class TimezoneInterceptor(private val installationId: () -> String = { "" }) : Interceptor {
   override fun intercept(chain: Interceptor.Chain): Response =
-    chain.proceed(chain.request().newBuilder().header("X-Orbit-Timezone", java.util.TimeZone.getDefault().id).build())
+    chain.proceed(
+      chain
+        .request()
+        .newBuilder()
+        .header("X-Orbit-Timezone", java.util.TimeZone.getDefault().id)
+        .header("X-Orbit-Client", "android")
+        .header("X-Orbit-Capabilities", "open_app,phone_call")
+        .apply { installationId().takeIf { it.isNotEmpty() }?.let { header("X-Orbit-Installation", it) } }
+        .build()
+    )
 }
 
 /** Exchanges a refresh token for a new pair. Returns null when the server rejects it. */

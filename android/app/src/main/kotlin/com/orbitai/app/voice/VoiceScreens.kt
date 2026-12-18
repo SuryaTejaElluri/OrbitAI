@@ -58,6 +58,9 @@ import kotlinx.coroutines.delay
 private fun rememberVoiceViewModel(container: AppContainer): VoiceViewModel =
   viewModel {
     VoiceViewModel(container.newCapture(), container.speaker, container.voiceRepository, RouterFocus(container.audioRouter)) { turn ->
+      if (turn.deviceActions.isNotEmpty()) {
+        kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.Main) { container.deviceActions.perform(turn.deviceActions) }
+      }
       if (turn.actions.any { it.agent == "task" }) container.workspace.syncReminders() // "remind me at 5" rings on this phone
     }
   }
@@ -93,6 +96,7 @@ fun VoiceScreen(container: AppContainer) {
         modifier = Modifier.fillMaxWidth().padding(top = Spacing.lg),
       )
       HandsFreeSetup(Modifier.padding(horizontal = Spacing.screen))
+      com.orbitai.app.ui.workspace.HeyOrbitCard(container, Modifier.padding(horizontal = Spacing.screen))
       Spacer(Modifier.height(Spacing.lg))
     }
   }

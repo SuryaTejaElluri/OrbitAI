@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import asyncio
+import base64
 import logging
 from collections.abc import Sequence
 from typing import Any
@@ -81,3 +83,27 @@ class OpenAIProvider:
                 calls.append(ToolCall(call_id=data["call_id"], name=data["name"], arguments=data.get("arguments") or "{}"))
         text = (getattr(response, "output_text", "") or "").strip()
         return ToolStep(text=text, tool_calls=calls, items=out_items, model=getattr(response, "model", None) or self._model)
+
+    async def read_images(self, images: list[bytes]) -> str:
+        """OCR for scanned documents: each page picture (JPEG) -> its text, in page order."""
+        limit = asyncio.Semaphore(4)
+
+        async def read(page: bytes) -> str:
+            content = [
+                {"type": "input_text", "text": "Transcribe all text on this scanned page exactly, in reading order. "
+                 "Keep headings and paragraphs; render tables as plain rows. Output only the page's text."},
+                {"type": "input_image", "image_url": "data:image/jpeg;base64," + base64.b64encode(page).decode(), "detail": "high"},
+            ]
+            request: dict[str, Any] = {"model": self._model, "input": [{"role": "user", "content": content}], "store": False}
+            if self._reasoning_effort:
+                request["reasoning"] = {"effort": "low"}
+            async with limit:
+                try:
+                    response = await self._client.responses.create(**request)
+                except Exception as exc:
+                    logger.warning("OpenAI OCR failed: %s", type(exc).__name__)
+                    raise LLMError("OpenAI request failed.") from exc
+            return (getattr(response, "output_text", "") or "").strip()
+
+        pages = await asyncio.gather(*(read(page) for page in images))
+        return "\n\n".join(p for p in pages if p)

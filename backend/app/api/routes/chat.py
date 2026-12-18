@@ -4,7 +4,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Header
 
-from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
+from app.api.deps import ClientDep, CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
 from app.schemas.chat import ChatRequest, ChatResponse
 from app.services import chat_service
 
@@ -22,6 +22,7 @@ async def chat(
     llm: LLMDep,
     settings: SettingsDep,
     embedder: EmbedderDep,
+    device: ClientDep,
     timezone: TimezoneHeader = None,
 ) -> ChatResponse:
     return await chat_service.send_message(
@@ -34,4 +35,7 @@ async def chat(
         channel=body.channel,
         embedder=embedder,
         tz=timezone,
+        client=device.client,
+        capabilities=device.capabilities,
+        hub=device.hub,
     )

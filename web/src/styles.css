@@ -330,59 +330,26 @@ a {
 }
 
 /* ---------- Orb ---------- */
+/* The orb is an inline SVG (components/ui.tsx) with the same geometry as the app logo; the star
+   travels along the orbit with <animateMotion>, and the core breathes. */
 .orb {
-  position: relative;
   flex: none;
-}
-.orb-halo {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  background: radial-gradient(circle, rgb(167 139 250 / 0.28), transparent 70%);
+  overflow: visible;
 }
 .orb-core {
-  position: absolute;
-  inset: 24%;
-  border-radius: 50%;
-  background: radial-gradient(circle at 35% 30%, rgb(255 255 255 / 0.45), transparent 45%),
-    linear-gradient(135deg, var(--violet-400), var(--cyan-400));
+  transform-box: fill-box;
+  transform-origin: center;
   animation: breathe 2.6s var(--ease) infinite alternate;
 }
-.orb-ring {
-  position: absolute;
-  inset: 9%;
-  border-radius: 50%;
-  border: 1.5px solid rgb(34 211 238 / 0.4);
-  animation: orbit 9s linear infinite;
-}
-.orb-ring::after {
-  content: '';
-  position: absolute;
-  top: 50%;
-  right: -4%;
-  width: 9%;
-  height: 9%;
-  margin-top: -4.5%;
-  border-radius: 50%;
-  background: var(--cyan-400);
-}
-.orb.active .orb-core {
+.orb-core.active {
   animation-duration: 0.7s;
-}
-.orb.active .orb-ring {
-  animation-duration: 2.4s;
 }
 @keyframes breathe {
   from {
-    transform: scale(0.92);
+    transform: scale(0.94);
   }
   to {
     transform: scale(1);
-  }
-}
-@keyframes orbit {
-  to {
-    transform: rotate(360deg);
   }
 }
 

@@ -56,6 +56,23 @@ class WorkspaceRepository(private val api: OrbitApi, private val reminders: Remi
     runCatching { reminders.sync(apiCall { api.tasks("todo") }) }
   }
 
+  suspend fun documents(): List<com.orbitai.app.data.api.DocumentDto> = apiCall { api.documents() }
+
+  suspend fun uploadDocument(name: String, mime: String, bytes: ByteArray): com.orbitai.app.data.api.DocumentDto {
+    val body = okhttp3.RequestBody.Companion.run { bytes.toRequestBody(okhttp3.MediaType.Companion.run { mime.toMediaTypeOrNull() }) }
+    return apiCall { api.uploadDocument(okhttp3.MultipartBody.Part.createFormData("file", name, body)) }
+  }
+
+  suspend fun deleteDocument(id: String) {
+    apiCall { api.deleteDocument(id) }
+  }
+
+  suspend fun devices(): List<com.orbitai.app.data.api.DeviceDto> = apiCall { api.devices() }
+
+  suspend fun removeDevice(id: String) {
+    apiCall { api.deleteDevice(id) }
+  }
+
   suspend fun runs(): List<AgentRunDto> = apiCall { api.agentRuns() }
 
   suspend fun approvals(): List<ApprovalDto> = apiCall { api.approvals("pending") }

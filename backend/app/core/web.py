@@ -43,7 +43,11 @@ class SecurityHeadersMiddleware:
                 headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
                 if self.production:
                     # /docs (development only) loads scripts from a CDN, so the CSP is production-only.
-                    headers.setdefault("Content-Security-Policy", CONTENT_SECURITY_POLICY)
+                    host = next((v.decode("latin-1") for k, v in scope.get("headers", []) if k == b"host"), "")
+                    policy = CONTENT_SECURITY_POLICY
+                    if host and all(c.isalnum() or c in ".-:" for c in host):
+                        policy = policy.replace("connect-src 'self'", f"connect-src 'self' wss://{host}")
+                    headers.setdefault("Content-Security-Policy", policy)
                     headers.setdefault("Strict-Transport-Security", "max-age=31536000; includeSubDomains")
             await send(message)
 

@@ -38,6 +38,9 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.rotate
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
@@ -57,7 +60,7 @@ fun rememberReducedMotion(): Boolean {
   }
 }
 
-/** OrbitAI's identity: a softly breathing violet-to-cyan orb with an orbit ring. */
+/** OrbitAI's identity (matches the app logo): a breathing core with a star orbiting it. */
 @Composable
 fun OrbitOrb(size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
   val reduced = rememberReducedMotion()
@@ -77,23 +80,57 @@ fun OrbitOrb(size: Dp, modifier: Modifier = Modifier, active: Boolean = false) {
       label = "rotation",
     )
   val scale = if (reduced) 1f else pulse
-  val angle = if (reduced) 45f else rotation
+  val angle = if (reduced) LOGO_STAR_ANGLE else rotation
 
   Canvas(modifier.size(size)) {
     val r = this.size.minDimension / 2f
-    // Halo
-    drawCircle(Brush.radialGradient(listOf(Violet400.copy(alpha = 0.28f), Color.Transparent), center, r), r)
-    // Core
-    drawCircle(
-      Brush.linearGradient(listOf(Violet400, Cyan400), start = Offset(0f, 0f), end = Offset(this.size.width, this.size.height)),
-      radius = r * 0.52f * scale,
-    )
-    drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.35f), Color.Transparent), center.copy(x = center.x - r * 0.15f, y = center.y - r * 0.18f), r * 0.4f), r * 0.5f * scale)
-    // Orbit ring with a satellite
-    drawCircle(Cyan400.copy(alpha = 0.35f), radius = r * 0.82f, style = androidx.compose.ui.graphics.drawscope.Stroke(width = r * 0.035f))
+    val c = center
+    // Same geometry as the app logo (design/orbitai-logo.svg): tilted ellipse orbit, star on it.
+    val rx = r * 0.86f
+    val ry = rx * (11f / 31f)
+    val ringWidth = r * 0.07f
+    val oval = Offset(c.x - rx, c.y - ry)
+    val ovalSize = androidx.compose.ui.geometry.Size(rx * 2, ry * 2)
     val rad = Math.toRadians(angle.toDouble())
-    drawCircle(Cyan400, radius = r * 0.075f, center = Offset(center.x + (r * 0.82f * kotlin.math.cos(rad)).toFloat(), center.y + (r * 0.82f * kotlin.math.sin(rad)).toFloat()))
+    val star = Offset(c.x + rx * kotlin.math.cos(rad).toFloat(), c.y + ry * kotlin.math.sin(rad).toFloat())
+    val starBehind = kotlin.math.sin(rad) < 0 // on the far half of the orbit
+
+    drawCircle(Brush.radialGradient(listOf(Violet400.copy(alpha = 0.4f), Color.Transparent), c, r * 0.8f), r * 0.8f)
+    rotate(LOGO_TILT, c) {
+      drawArc(Cyan400.copy(alpha = 0.45f), 180f, 180f, false, oval, ovalSize, style = Stroke(ringWidth, cap = StrokeCap.Round))
+      if (starBehind) drawStar(star, r, alpha = 0.55f)
+      val core = r * 0.47f * scale
+      drawCircle(
+        Brush.linearGradient(listOf(Color(0xFFB9A2FF), Color(0xFF7C8CF8), Cyan400), start = Offset(c.x - core, c.y - core), end = Offset(c.x + core, c.y + core)),
+        radius = core,
+        center = c,
+      )
+      drawCircle(Brush.radialGradient(listOf(Color.White.copy(alpha = 0.5f), Color.Transparent), Offset(c.x - core * 0.35f, c.y - core * 0.47f), core * 0.6f), core, c)
+      drawArc(Cyan400, 0f, 180f, false, oval, ovalSize, style = Stroke(ringWidth * 1.1f, cap = StrokeCap.Round))
+      if (!starBehind) drawStar(star, r, alpha = 1f)
+    }
   }
+}
+
+private const val LOGO_TILT = -22f
+private const val LOGO_STAR_ANGLE = 23.6f // where the star sits in the static logo
+
+/** OrbitAI's four-point star with a cyan glow. */
+private fun androidx.compose.ui.graphics.drawscope.DrawScope.drawStar(at: Offset, r: Float, alpha: Float) {
+  val s = r * 0.17f
+  drawCircle(Brush.radialGradient(listOf(Cyan400.copy(alpha = 0.75f * alpha), Color.Transparent), at, s * 1.15f), s * 1.15f, at)
+  val k1 = s * 0.15f
+  val k2 = s * 0.26f
+  val path =
+    androidx.compose.ui.graphics.Path().apply {
+      moveTo(at.x, at.y - s)
+      cubicTo(at.x + k1, at.y - k2, at.x + k2, at.y - k1, at.x + s, at.y)
+      cubicTo(at.x + k2, at.y + k1, at.x + k1, at.y + k2, at.x, at.y + s)
+      cubicTo(at.x - k1, at.y + k2, at.x - k2, at.y + k1, at.x - s, at.y)
+      cubicTo(at.x - k2, at.y - k1, at.x - k1, at.y - k2, at.x, at.y - s)
+      close()
+    }
+  drawPath(path, Color.White.copy(alpha = alpha))
 }
 
 @Composable

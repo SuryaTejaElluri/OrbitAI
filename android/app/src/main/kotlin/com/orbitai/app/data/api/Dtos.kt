@@ -61,6 +61,8 @@ data class ChatResponse(
   @SerialName("assistant_message") val assistantMessage: MessageDto,
   val actions: List<ActionDto> = emptyList(),
   @SerialName("pending_approvals") val pendingApprovals: List<PendingApprovalDto> = emptyList(),
+  /** Things this phone should do itself: open an app, call a contact. */
+  @SerialName("device_actions") val deviceActions: List<DeviceActionDto> = emptyList(),
 )
 
 @Serializable
@@ -95,6 +97,8 @@ data class VoiceTurnDto(
   @SerialName("assistant_message") val assistantMessage: MessageDto,
   val actions: List<ActionDto> = emptyList(),
   @SerialName("pending_approvals") val pendingApprovals: List<PendingApprovalDto> = emptyList(),
+  /** Things this phone should do itself: open an app, call a contact. */
+  @SerialName("device_actions") val deviceActions: List<DeviceActionDto> = emptyList(),
 )
 
 @Serializable data class SpeakRequest(val text: String, val voice: String? = null)
@@ -114,6 +118,7 @@ data class DeviceDto(
   val platform: String,
   @SerialName("app_version") val appVersion: String? = null,
   @SerialName("has_push") val hasPush: Boolean = false,
+  val online: Boolean = false,
   @SerialName("last_seen_at") val lastSeenAt: String,
 )
 

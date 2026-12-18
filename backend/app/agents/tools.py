@@ -1,6 +1,7 @@
 """Agent tools: what OrbitAI's agents can do, each with an owning agent and a risk level.
 
-Risk levels: "low" runs immediately; "sensitive"/"irreversible" creates an Approval and waits for the
+Risk levels: "low" runs immediately; "device" runs on the user's own device, which confirms first (a
+phone call shows a cancel countdown); "sensitive"/"irreversible" creates an Approval and waits for the
 user. Every call is written to the tool_executions audit log.
 """
 
@@ -34,10 +35,16 @@ class ToolContext:
     user_message: str
     tz: ZoneInfo
     run_id: uuid.UUID | None = None
+    # Who is asking: "android" | "web" | "windows" | None, and what that device can do itself
+    # ("open_app", "phone_call"), sent by the app in X-Orbit-Client / X-Orbit-Capabilities.
+    client: str | None = None
+    capabilities: frozenset[str] = frozenset()
+    hub: Any = None  # app.realtime.Hub, for commands to other devices
     # Plain snapshots (not ORM objects), so they stay valid whatever happens to the session.
     actions: list[dict] = field(default_factory=list)
     approvals: list[dict] = field(default_factory=list)
     saved_memories: list[dict] = field(default_factory=list)
+    device_actions: list[dict] = field(default_factory=list)  # for the asking device to carry out
     agents_used: set[str] = field(default_factory=set)
 
 
@@ -114,11 +121,13 @@ async def create_task(ctx: ToolContext, args: dict[str, Any]) -> str:
     remind = task_service.parse_when(args.get("remind_at"), ctx.tz)
     if remind is None and due is not None and args.get("remind", True) and due > utcnow():
         remind = due  # a timed task reminds at its time unless told otherwise
+    contact = " ".join(str(args.get("call_contact") or "").split())
     task = await task_service.create(
         ctx.db, ctx.user_id, title=str(args.get("title", "")), notes=args.get("notes"), priority=str(args.get("priority") or "medium"),
-        due_at=due, remind_at=remind, source="agent",
+        due_at=due, remind_at=remind, source="agent", action={"type": "call", "contact": contact} if contact else None,
     )  # fmt: skip
-    return "Created " + task_service.describe(task, ctx.tz)
+    extra = f" The reminder will offer a button to call {contact}." if contact else ""
+    return "Created " + task_service.describe(task, ctx.tz) + extra
 
 
 async def list_tasks(ctx: ToolContext, args: dict[str, Any]) -> str:
@@ -160,6 +169,44 @@ async def search_documents(ctx: ToolContext, args: dict[str, Any]) -> str:
     return "\n\n".join(f'[source: "{p.filename}", part {p.chunk_index + 1}]\n{p.content}' for p in passages)
 
 
+# ---- Device agent --------------------------------------------------------------------------------
+
+
+def _target_device(ctx: ToolContext, requested: str | None) -> str:
+    requested = (requested or "this_device").lower()
+    if requested in ("phone", "laptop"):
+        return requested
+    return "laptop" if ctx.client in ("web", "windows") else "phone"
+
+
+async def open_app(ctx: ToolContext, args: dict[str, Any]) -> str:
+    app = " ".join(str(args.get("app_name") or "").split())[:80]
+    if not app:
+        raise AppError(422, "validation_error", "Which app should I open?")
+    device = _target_device(ctx, args.get("device"))
+    if device == "laptop":
+        sent = ctx.hub.send_command(ctx.user_id, "windows", {"action": "open_app", "target": app}) if ctx.hub else 0
+        if not sent:
+            return ("Not opened: the OrbitAI laptop companion isn't running. Tell the user to start it on their laptop "
+                    "(Devices page in the dashboard).")
+        return f"Sent to the laptop: open {app}. The companion opens it if it's on the user's approved list, and says so if not."
+    if "open_app" not in ctx.capabilities:
+        return "Not opened: phone apps can only be opened when the user is talking from the OrbitAI phone app."
+    ctx.device_actions.append({"type": "open_app", "target": app})
+    return f"Opening {app} on the phone now. (The phone finds the installed app; if it isn't installed it tells the user.)"
+
+
+async def call_contact(ctx: ToolContext, args: dict[str, Any]) -> str:
+    name = " ".join(str(args.get("contact_name") or "").split())[:100]
+    if not name:
+        raise AppError(422, "validation_error", "Who should I call?")
+    if "phone_call" not in ctx.capabilities:
+        return "Not called: calls can only be placed when the user is talking from the OrbitAI phone app."
+    ctx.device_actions.append({"type": "call", "target": name})
+    return (f"The phone is looking up {name} in the user's contacts (they never leave the phone) and will call after a "
+            "3-second countdown the user can cancel. If several people match, it asks which one.")
+
+
 TOOLS: dict[str, Tool] = {
     t.name: t
     for t in [
@@ -178,10 +225,12 @@ TOOLS: dict[str, Tool] = {
              _obj({"memory_id": {"type": "string"}}, ["memory_id"]), delete_memory, lambda a: "Delete a memory"),
         Tool(
             "create_task", "task", "low",
-            f"Create a task or reminder. due_at/remind_at: {TIME_HELP} A task with a due time reminds at that time by default.",
+            f"Create a task or reminder. due_at/remind_at: {TIME_HELP} A task with a due time reminds at that time by default. "
+            "For a call to make later, set call_contact to the person's name: the reminder gets a Call button.",
             _obj({"title": {"type": "string"}, "notes": {"type": "string"},
                   "priority": {"type": "string", "enum": list(task_service.PRIORITIES)},
-                  "due_at": {"type": "string"}, "remind_at": {"type": "string"}}, ["title"]),
+                  "due_at": {"type": "string"}, "remind_at": {"type": "string"},
+                  "call_contact": {"type": "string", "description": "Name as in the user's contacts, e.g. 'Priya'."}}, ["title"]),
             create_task, lambda a: f"Create task: {a.get('title', '')}",
         ),
         Tool("list_tasks", "task", "low", f"List tasks. status: todo (default), done, cancelled or all. due_before: {TIME_HELP}",
@@ -199,6 +248,21 @@ TOOLS: dict[str, Tool] = {
              _obj({"task_id": {"type": "string"}}, ["task_id"]), delete_task, lambda a: "Delete a task"),
         Tool("search_documents", "research", "low", "Search the user's uploaded documents. Cite sources by file name.",
              _obj({"query": {"type": "string"}}, ["query"]), search_documents, lambda a: f"Search documents: {a.get('query', '')}"),
+        Tool(
+            "open_app", "device", "low",
+            "Open an app. device: this_device (default: the device the user is talking from), phone, or laptop "
+            "(the Windows companion opens only apps the user approved).",
+            _obj({"app_name": {"type": "string", "description": "As the user said it, e.g. 'YouTube'."},
+                  "device": {"type": "string", "enum": ["this_device", "phone", "laptop"]}}, ["app_name"]),
+            open_app, lambda a: f"Open {a.get('app_name', '')}" + (" on the laptop" if a.get("device") == "laptop" else ""),
+        ),
+        Tool(
+            "call_contact", "device", "device",
+            "Phone someone now, only when the user directly asks to call them. The phone finds the contact and "
+            "confirms with a short cancel countdown. To call later, use create_task with call_contact instead.",
+            _obj({"contact_name": {"type": "string"}}, ["contact_name"]),
+            call_contact, lambda a: f"Call {a.get('contact_name', '')}",
+        ),
     ]
 }  # fmt: skip
 
@@ -230,7 +294,7 @@ async def execute(ctx: ToolContext, name: str, raw_arguments: str) -> str:
         )  # fmt: skip
         ctx.actions.append({"tool": tool.name, "agent": tool.agent, "status": status, "summary": summary})
 
-    if tool.risk != "low":
+    if tool.risk in ("sensitive", "irreversible"):
         approval = Approval(
             user_id=ctx.user_id, agent_run_id=ctx.run_id, tool_name=tool.name, arguments=args,
             summary=summary + await _describe_target(ctx, tool, args), status="pending", expires_at=utcnow() + APPROVAL_TTL,

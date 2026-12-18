@@ -136,3 +136,30 @@ Errors: `415 unsupported_audio`, `413 audio_too_large`, `422 no_speech`, `502 st
 ## Settings & privacy 🔜 Phase 3
 `GET/PATCH /settings` (memory policy, conversation retention days, voice options) ·
 `POST /privacy/export` · `DELETE /account`
+
+
+## Phase 5: devices, live sync, device actions
+
+**Request headers** sent by apps:
+- `X-Orbit-Client`: `android` | `web` | `windows`
+- `X-Orbit-Capabilities`: comma-separated, e.g. `open_app,phone_call` (the Android app)
+- `X-Orbit-Installation`: the installation id, used so a device can skip hints about its own changes
+
+**`POST /chat` and `POST /voice/turn`** also return `device_actions`. These are things the asking device does itself:
+```json
+"device_actions": [{"type": "open_app", "target": "YouTube"}, {"type": "call", "target": "Priya"}]
+```
+The phone resolves the app or the contact locally. Contacts never go to the server.
+
+**Tasks** have an optional `action`, e.g. `{"type": "call", "contact": "Priya"}`. The phone's reminder then shows a **Call** button. It is accepted on `POST /tasks` and `PATCH /tasks/{id}` (send `null` to clear it).
+
+**Devices**: `GET /devices` includes `online` (connected for live sync right now). `DELETE /devices/{id}` removes a device.
+
+**Documents**: `POST /documents` also accepts `.docx`. Scanned PDFs are read with OCR when the AI provider supports images.
+
+**`GET /events`** is a WebSocket:
+1. The client first sends `{"type": "auth", "token": "<access token>", "platform": "android", "installation_id": "..."}`. It is closed with code 4401 if the token is invalid.
+2. The server replies `{"type": "ready"}`.
+3. After any successful write by the user, the server sends `{"type": "changed", "topics": ["tasks", ...], "source": "<installation id>"}`.
+4. The Windows companion also receives `{"type": "command", "action": "open_app", "target": "Notepad"}`.
+5. The client can send `{"type": "ping"}`; the server answers `{"type": "pong"}`.

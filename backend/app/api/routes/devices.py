@@ -6,7 +6,7 @@ import uuid
 from datetime import datetime
 from typing import Literal
 
-from fastapi import APIRouter, Response, status
+from fastapi import APIRouter, Request, Response, status
 from pydantic import BaseModel, ConfigDict, Field
 from sqlalchemy import select
 
@@ -34,12 +34,14 @@ class DeviceOut(BaseModel):
     platform: str
     app_version: str | None
     has_push: bool
+    online: bool = False  # connected for live sync right now
     last_seen_at: datetime
     created_at: datetime
 
 
-def _out(device: Device) -> DeviceOut:
+def _out(device: Device, online: set[str] | None = None) -> DeviceOut:
     return DeviceOut(
+        online=device.installation_id in (online or set()),
         id=device.id,
         name=device.name,
         platform=device.platform,
@@ -73,9 +75,10 @@ async def register_device(body: DeviceIn, user: CurrentUser, db: DbSession) -> D
 
 
 @router.get("", response_model=list[DeviceOut])
-async def list_devices(user: CurrentUser, db: DbSession) -> list[DeviceOut]:
+async def list_devices(user: CurrentUser, db: DbSession, request: Request) -> list[DeviceOut]:
     devices = await db.scalars(select(Device).where(Device.user_id == user.id).order_by(Device.last_seen_at.desc()))
-    return [_out(d) for d in devices.all()]
+    online = request.app.state.hub.online(user.id)
+    return [_out(d, online) for d in devices.all()]
 
 
 @router.delete("/{device_id}", status_code=status.HTTP_204_NO_CONTENT)

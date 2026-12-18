@@ -3,7 +3,7 @@
     START -> context -> model -> (tool calls?) -> tools -> model -> ... -> END
 
 - context (Context agent): local time, relevant memories, open tasks, document count.
-- model: the LLM with every agent's tools (Memory, Task, Research); one call can plan several steps.
+- model: the LLM with every agent's tools (Memory, Task, Research, Device); one call can plan several steps.
 - tools (Workflow agent): runs each tool call with its risk policy; sensitive/irreversible calls become
   approvals instead of actions. Everything is audited per run.
 """
@@ -37,7 +37,11 @@ You coordinate specialized agents through tools:
 - Task agent: create_task / list_tasks / update_task / complete_task. Reminders ring on the user's
   phone at remind_at. "Remind me at 5 to call Priya" -> create_task with due_at/remind_at at 17:00 local.
   For daily plans, list today's and overdue tasks and propose a realistic order.
+  To schedule a call ("remind me to call Priya at 5"), set call_contact so the reminder has a Call button.
 - Research agent: search_documents for questions about the user's uploaded files; cite file names.
+- Device agent: open_app when the user asks to open/launch an app ("open YouTube"; "on my laptop" ->
+  device laptop). call_contact only when the user asks to call someone now; the phone confirms before
+  dialing, so say e.g. "Calling Priya." Don't ask for phone numbers: the phone looks names up itself.
 - Deleting things needs the user's approval: if a tool says so, tell the user to confirm in OrbitAI.
 Use tools only when they help; answer simple questions directly. Report what you actually did.
 
@@ -47,7 +51,10 @@ What you remember about the user:
 Open tasks:
 {tasks}
 
-Uploaded documents: {documents}."""
+Uploaded documents: {documents}.
+The user is talking from: {device}."""
+
+DEVICE_LABELS = {"android": "their Android phone", "web": "the web dashboard on their laptop", "windows": "their Windows laptop"}
 
 
 class AgentState(TypedDict):
@@ -67,6 +74,7 @@ class AgentResult:
     actions: list[dict]
     approvals: list[dict]
     saved_memories: list[dict]
+    device_actions: list[dict]
 
 
 async def run_agent(
@@ -80,6 +88,9 @@ async def run_agent(
     style: str,
     tz: ZoneInfo,
     conversation_id: uuid.UUID | None,
+    client: str | None = None,
+    capabilities: frozenset[str] = frozenset(),
+    hub=None,
 ) -> AgentResult:
     name = user.display_name or "the user"
     user_id = user.id
@@ -87,7 +98,10 @@ async def run_agent(
     db.add(run)
     await db.commit()
     run_id = run.id
-    ctx = agent_tools.ToolContext(db=db, embedder=embedder, user_id=user_id, user_message=message, tz=tz, run_id=run_id)
+    ctx = agent_tools.ToolContext(
+        db=db, embedder=embedder, user_id=user_id, user_message=message, tz=tz, run_id=run_id,
+        client=client, capabilities=capabilities, hub=hub,
+    )  # fmt: skip
     tool_specs = agent_tools.specs()
 
     async def context_node(state: AgentState) -> dict:
@@ -101,6 +115,7 @@ async def run_agent(
             memories="\n".join(f"- (saved {m.created_at:%d %b %Y}) {m.content}" for m in memories) or "(nothing saved yet)",
             tasks="\n".join(task_service.describe(t, tz) for t in open_tasks) or "(none)",
             documents=doc_count,
+            device=DEVICE_LABELS.get(client or "", "an OrbitAI app"),
         )
         await db.commit()  # end the read transaction before the slow model call
         return {"instructions": instructions + "\n\n" + style}
@@ -141,7 +156,7 @@ async def run_agent(
         "I started on that but couldn't finish in time. Here's what I did so far." if ctx.actions else "Sorry, I couldn't come up with an answer."
     )
     await _finish(db, run_id, ctx, status="completed", rounds=final["rounds"])
-    return AgentResult(text, final["model"], run_id, ctx.actions, ctx.approvals, ctx.saved_memories)
+    return AgentResult(text, final["model"], run_id, ctx.actions, ctx.approvals, ctx.saved_memories, ctx.device_actions)
 
 
 async def _finish(db: AsyncSession, run_id: uuid.UUID, ctx: agent_tools.ToolContext, *, status: str, rounds: int, error: str | None = None) -> None:

@@ -18,7 +18,9 @@ describe('api client', () => {
     expect(login.headers['Authorization']).toBeUndefined()
     expect((login.body as { email: string }).email).toBe('ada@example.com')
     expect(server.calls[1].headers['Authorization']).toBe('Bearer a1')
-    expect(localStorage.length).toBe(0) // nothing persisted where scripts could read it
+    // No token is persisted where scripts could read it: only the (non-secret) browser id.
+    expect(Object.keys(localStorage)).toEqual(['orbit.installation'])
+    expect(localStorage.getItem('orbit.installation')).not.toContain('a1')
   })
 
   it('refreshes once on 401 and retries with the new token', async () => {

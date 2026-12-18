@@ -54,6 +54,13 @@ class ApprovalOut(BaseModel):
     risk: str
 
 
+class DeviceActionOut(BaseModel):
+    """Something the asking device should do itself: open an app, or call a contact (looked up locally)."""
+
+    type: Literal["open_app", "call"]
+    target: str
+
+
 class ChatResponse(BaseModel):
     conversation_id: uuid.UUID
     user_message: MessageOut
@@ -62,6 +69,7 @@ class ChatResponse(BaseModel):
     saved_memories: list[MemoryOut] = []
     actions: list[ActionOut] = []
     pending_approvals: list[ApprovalOut] = []
+    device_actions: list[DeviceActionOut] = []
     agent_run_id: uuid.UUID | None = None
 
 

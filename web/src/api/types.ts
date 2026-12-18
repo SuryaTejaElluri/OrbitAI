@@ -96,6 +96,7 @@ export interface Task {
   due_at: string | null
   remind_at: string | null
   source: string
+  action?: TaskAction | null
   created_at: string
 }
 
@@ -148,4 +149,25 @@ export interface ConversationList {
 export interface Health {
   status: string
   version: string
+}
+
+export interface Device {
+  id: string
+  name: string
+  platform: 'android' | 'web' | 'windows' | 'wear'
+  app_version: string | null
+  has_push: boolean
+  online: boolean
+  last_seen_at: string
+  created_at: string
+}
+
+export interface DeviceAction {
+  type: 'open_app' | 'call'
+  target: string
+}
+
+export interface TaskAction {
+  type: 'call'
+  contact: string
 }

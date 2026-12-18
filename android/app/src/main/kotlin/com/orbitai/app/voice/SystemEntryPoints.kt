@@ -26,7 +26,25 @@ import com.orbitai.app.R
 // Being the default assistant is what lets the earbuds' "voice assistant" gesture, the assist key and
 // the lock screen open OrbitAI. Android requires these three services for an assistant app.
 
-class OrbitVoiceInteractionService : VoiceInteractionService()
+class OrbitVoiceInteractionService : VoiceInteractionService() {
+  override fun onReady() {
+    super.onReady()
+    instance = this
+  }
+
+  override fun onShutdown() {
+    instance = null
+    super.onShutdown()
+  }
+
+  companion object {
+    @Volatile private var instance: OrbitVoiceInteractionService? = null
+
+    /** Open the assistant (as the earbud gesture does). False when OrbitAI isn't the active assistant. */
+    fun show(args: Bundle): Boolean =
+      instance?.let { service -> runCatching { service.showSession(args, 0) }.isSuccess } ?: false
+  }
+}
 
 class OrbitVoiceSessionService : VoiceInteractionSessionService() {
   override fun onNewSession(args: Bundle?): VoiceInteractionSession = OrbitVoiceSession(this)
@@ -35,7 +53,7 @@ class OrbitVoiceSessionService : VoiceInteractionSessionService() {
 class OrbitVoiceSession(context: Context) : VoiceInteractionSession(context) {
   override fun onShow(args: Bundle?, showFlags: Int) {
     super.onShow(args, showFlags)
-    startAssistantActivity(VoiceActivity.intent(context, "assistant"))
+    startAssistantActivity(VoiceActivity.intent(context, args?.getString("source") ?: "assistant"))
     hide()
   }
 }

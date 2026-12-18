@@ -73,7 +73,7 @@ private val suggestions =
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
 fun AssistantScreen(container: AppContainer, conversationId: String?, onShowHistory: () -> Unit, onNewChat: () -> Unit) {
-  val vm: AssistantViewModel = viewModel { AssistantViewModel(container.chatRepository, conversationId, container.workspace) }
+  val vm: AssistantViewModel = viewModel { AssistantViewModel(container.chatRepository, conversationId, container.workspace) { container.deviceActions.perform(it) } }
   val state by vm.state.collectAsStateWithLifecycle()
   val listState = rememberLazyListState()
 

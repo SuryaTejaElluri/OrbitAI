@@ -27,6 +27,8 @@ dependencies = [
     "langgraph>=1.0",
     "pypdf>=5.0",
     "tzdata>=2024.1",
+    "websockets>=13",
+    "pillow>=11",
 ]
 
 [project.optional-dependencies]

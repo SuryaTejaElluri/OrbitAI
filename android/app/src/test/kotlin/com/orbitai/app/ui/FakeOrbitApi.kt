@@ -61,6 +61,17 @@ class FakeOrbitApi : OrbitApi {
   override suspend fun speak(body: com.orbitai.app.data.api.SpeakRequest): okhttp3.ResponseBody =
     throw UnsupportedOperationException("not scripted")
 
+  override suspend fun devices(): List<com.orbitai.app.data.api.DeviceDto> = emptyList()
+
+  override suspend fun deleteDevice(id: String): retrofit2.Response<Unit> = retrofit2.Response.success(Unit)
+
+  override suspend fun documents(): List<com.orbitai.app.data.api.DocumentDto> = emptyList()
+
+  override suspend fun uploadDocument(file: okhttp3.MultipartBody.Part): com.orbitai.app.data.api.DocumentDto =
+    throw UnsupportedOperationException("not scripted")
+
+  override suspend fun deleteDocument(id: String): retrofit2.Response<Unit> = retrofit2.Response.success(Unit)
+
   override suspend fun memories(query: String?, limit: Int) = com.orbitai.app.data.api.MemoryListDto(emptyList(), 0)
 
   override suspend fun createMemory(body: com.orbitai.app.data.api.MemoryCreate) = com.orbitai.app.data.api.MemoryDto("m", body.content, body.kind, createdAt = "2026-12-18T10:00:00Z")
@@ -98,7 +109,7 @@ class FakeOrbitApi : OrbitApi {
 
   override suspend fun registerDevice(body: com.orbitai.app.data.api.DeviceRequest): com.orbitai.app.data.api.DeviceDto {
     registeredDevices += body
-    return com.orbitai.app.data.api.DeviceDto("d1", body.name, body.platform, body.appVersion, false, "2026-12-18T10:00:00Z")
+    return com.orbitai.app.data.api.DeviceDto("d1", body.name, body.platform, body.appVersion, false, lastSeenAt = "2026-12-18T10:00:00Z")
   }
 
   companion object {

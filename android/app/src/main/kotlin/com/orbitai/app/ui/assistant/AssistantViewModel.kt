@@ -40,6 +40,8 @@ class AssistantViewModel(
   private val chat: ChatRepository,
   conversationId: String?,
   private val workspace: WorkspaceRepository? = null,
+  /** Opens apps / starts calls on this phone; returns a note when something couldn't be done. */
+  private val onDeviceActions: (List<com.orbitai.app.data.api.DeviceActionDto>) -> String? = { null },
 ) : ViewModel() {
   private val _state = MutableStateFlow(ChatUiState(conversationId = conversationId))
   val state: StateFlow<ChatUiState> = _state
@@ -84,6 +86,9 @@ class AssistantViewModel(
             approvals = s.approvals + reply.pendingApprovals,
             notice = null,
           )
+        }
+        if (reply.deviceActions.isNotEmpty()) {
+          onDeviceActions(reply.deviceActions)?.let { note -> _state.update { it.copy(notice = note) } }
         }
         // A task may have been created or changed: keep this phone's reminder alarms in sync.
         if (reply.actions.any { it.agent == "task" }) workspace?.syncReminders()

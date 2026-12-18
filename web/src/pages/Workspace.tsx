@@ -1,7 +1,8 @@
-import { Bell, Check, FileText, Pin, Trash2, Upload, X } from 'lucide-react'
+import { Bell, Check, FileText, Globe, Laptop, Phone, Pin, Smartphone, Trash2, Upload, Watch, X } from 'lucide-react'
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { ApiError, api } from '../api/client'
-import type { AgentRun, ApprovalItem, DocumentInfo, Memory, Passage, Suggestion, Task } from '../api/types'
+import { onLiveChange } from '../api/live'
+import type { AgentRun, ApprovalItem, Device, DocumentInfo, Memory, Passage, Suggestion, Task } from '../api/types'
 import { ConfirmDialog } from '../components/ConfirmDialog'
 import { Chip, ErrorBanner, Spinner, type Tone } from '../components/ui'
 import { relativeTime } from '../lib/time'
@@ -24,6 +25,11 @@ function useLoad<T>(load: () => Promise<T>, deps: unknown[] = []) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [version, ...deps])
   return { data, error, setError, reload: useCallback(() => setVersion((v) => v + 1), []) }
+}
+
+/** Reload when another device changes one of these topics (live sync). */
+function useLiveRefresh(topics: string, reload: () => void) {
+  useEffect(() => onLiveChange((changed) => topics.split(',').some((t) => changed.has(t)) && reload()), [topics, reload])
 }
 
 function Page({ title, intro, children }: { title: string; intro?: string; children: React.ReactNode }) {
@@ -56,6 +62,8 @@ export function MemoryPage() {
   }, [query])
   const memories = useLoad(() => api.memories(debounced || undefined), [debounced])
   const suggestions = useLoad(() => api.suggestions())
+  useLiveRefresh('memories', memories.reload)
+  useLiveRefresh('memories', suggestions.reload)
 
   async function act(fn: () => Promise<unknown>) {
     try {
@@ -161,6 +169,7 @@ const fmt = (iso: string | null) =>
 export function TasksPage() {
   const [show, setShow] = useState<'todo' | 'done'>('todo')
   const tasks = useLoad(() => api.tasks(show), [show])
+  useLiveRefresh('tasks', tasks.reload)
   const [title, setTitle] = useState('')
   const [when, setWhen] = useState('')
 
@@ -224,6 +233,11 @@ export function TasksPage() {
               )}
               <div>
                 <div style={t.status === 'done' ? { textDecoration: 'line-through', color: 'var(--text-2)' } : undefined}>{t.title}</div>
+                {t.action?.type === 'call' && (
+                  <Chip tone="ready">
+                    <Phone size={12} aria-hidden="true" /> Call {t.action.contact} from your phone
+                  </Chip>
+                )}
                 <div className="caption">
                   {[fmt(t.due_at) && `Due ${fmt(t.due_at)}`, t.priority !== 'medium' && t.priority, t.source === 'agent' && 'added by OrbitAI'].filter(Boolean).join(' · ')}
                   {t.remind_at && t.status === 'todo' && (
@@ -249,6 +263,7 @@ export function TasksPage() {
 
 export function DocumentsPage() {
   const docs = useLoad(() => api.documents())
+  useLiveRefresh('documents', docs.reload)
   const [uploading, setUploading] = useState(false)
   const [query, setQuery] = useState('')
   const [results, setResults] = useState<Passage[] | null>(null)
@@ -272,7 +287,7 @@ export function DocumentsPage() {
   return (
     <Page title="Research & Documents" intro="Upload PDFs and notes. Then ask OrbitAI about them in chat or voice; answers name the source file. Only the text is kept.">
       <div className="card" style={{ display: 'flex', alignItems: 'center', gap: 12 }}>
-        <input ref={input} id="doc-upload" type="file" accept=".pdf,.txt,.md,.markdown,.csv" multiple hidden onChange={(e) => void upload(e.target.files)} />
+        <input ref={input} id="doc-upload" type="file" accept=".pdf,.docx,.txt,.md,.markdown,.csv" multiple hidden onChange={(e) => void upload(e.target.files)} />
         <button className="btn btn-primary" onClick={() => input.current?.click()} disabled={uploading}>
           {uploading ? <Spinner label="Uploading" /> : <Upload size={18} />} Upload documents
         </button>
@@ -352,6 +367,8 @@ export function DocumentsPage() {
 export function ActivityPage() {
   const approvals = useLoad(() => api.approvals())
   const runs = useLoad(() => api.agentRuns())
+  useLiveRefresh('approvals,activity', approvals.reload)
+  useLiveRefresh('activity', runs.reload)
   const [notice, setNotice] = useState<string | null>(null)
 
   async function decide(a: ApprovalItem, ok: boolean) {
@@ -419,6 +436,69 @@ export function ActivityPage() {
           ))
         )}
       </section>
+    </Page>
+  )
+}
+
+// ---- Devices -----------------------------------------------------------------------------------------
+
+const platformIcon = { android: Smartphone, windows: Laptop, web: Globe, wear: Watch } as const
+const platformLabel = { android: 'Android phone', windows: 'Windows companion', web: 'Web dashboard', wear: 'Watch' } as const
+
+export function DevicesPage() {
+  const devices = useLoad(() => api.devices())
+  useLiveRefresh('devices', devices.reload)
+  const [removing, setRemoving] = useState<Device | null>(null)
+
+  return (
+    <Page
+      title="Connected Devices"
+      intro="Your phone, laptop and browsers share one live context: a task added by voice shows up here at once. Online means connected for live sync right now."
+    >
+      {devices.error && <ErrorBanner message={devices.error} action="Retry" onAction={devices.reload} />}
+      {devices.data === null && !devices.error && <Spinner />}
+      <ul className="list" aria-label="Devices">
+        {(devices.data ?? []).map((d) => {
+          const Icon = platformIcon[d.platform] ?? Globe
+          return (
+            <li key={d.id} className="card row" style={{ alignItems: 'center', gap: 'var(--s-3)' }}>
+              <Icon size={22} aria-hidden="true" />
+              <div style={{ flex: 1, minWidth: 0 }}>
+                <div>{d.name}</div>
+                <div className="caption">
+                  {platformLabel[d.platform] ?? d.platform} · last seen {relativeTime(d.last_seen_at)}
+                </div>
+              </div>
+              <Chip tone={d.online ? 'live' : 'planned'}>{d.online ? 'Online' : 'Offline'}</Chip>
+              <button className="icon-btn" aria-label={`Remove ${d.name}`} onClick={() => setRemoving(d)}>
+                <Trash2 size={18} aria-hidden="true" />
+              </button>
+            </li>
+          )
+        })}
+      </ul>
+      <section className="card" aria-labelledby="companion-title">
+        <h2 id="companion-title" className="title">
+          Windows laptop companion
+        </h2>
+        <p className="body-2">
+          A small tray app that shows your OrbitAI reminders as Windows notifications and opens apps you approve when you say
+          {' "open Notepad on my laptop"'}. Set it up from the <code>companion</code> folder of the OrbitAI project
+          (see its README): run <code>python -m orbit_companion</code> and sign in once.
+        </p>
+      </section>
+      <ConfirmDialog
+        open={removing !== null}
+        title="Remove this device?"
+        body={removing ? `${removing.name} will be removed from your list. It reappears if it signs in again.` : ''}
+        confirmLabel="Remove"
+        onCancel={() => setRemoving(null)}
+        onConfirm={() => {
+          const d = removing
+          setRemoving(null)
+          if (d) api.deleteDevice(d.id).then(devices.reload).catch((e) => devices.setError(message(e)))
+        }}
+      />
     </Page>
   )
 }

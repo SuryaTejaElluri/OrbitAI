@@ -19,6 +19,7 @@ from pathlib import Path
 from app.db.session import create_engine, create_sessionmaker
 from app.embeddings import Embedder, build_embedder
 from app.llm import LLMProvider, build_llm_provider
+from app.realtime import ChangeEventsMiddleware, Hub
 from app.speech import SpeechToText, build_speech_to_text
 from app.speech.tts import build_text_to_speech
 
@@ -61,15 +62,17 @@ def create_app(
     app.state.stt = stt or build_speech_to_text(settings)
     app.state.embedder = embedder or build_embedder(settings)
     app.state.tts = build_text_to_speech(settings)
+    app.state.hub = Hub()
 
     app.add_middleware(
         CORSMiddleware,
         allow_origins=settings.cors_origin_list,
         allow_credentials=False,
         allow_methods=["GET", "POST", "PATCH", "DELETE"],
-        allow_headers=["Authorization", "Content-Type", "X-Request-ID"],
+        allow_headers=["Authorization", "Content-Type", "X-Request-ID", "X-Orbit-Timezone", "X-Orbit-Client", "X-Orbit-Capabilities", "X-Orbit-Installation"],
         expose_headers=["X-Request-ID"],
     )
+    app.add_middleware(ChangeEventsMiddleware, hub=app.state.hub)
     app.add_middleware(RequestIDMiddleware)
     app.add_middleware(SecurityHeadersMiddleware, production=settings.is_production)
     register_exception_handlers(app)

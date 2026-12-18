@@ -58,13 +58,17 @@ async def create(
     due_at: datetime | None = None,
     remind_at: datetime | None = None,
     source: str = "manual",
+    action: dict | None = None,
 ) -> Task:
     title = " ".join(title.split())[:300]
     if not title:
         raise AppError(422, "validation_error", "A task needs a title.")
     if priority not in PRIORITIES:
         priority = "medium"
-    task = Task(user_id=user_id, title=title, notes=notes, priority=priority, due_at=due_at, remind_at=remind_at, source=source, status="todo")
+    task = Task(
+        user_id=user_id, title=title, notes=notes, priority=priority, due_at=due_at, remind_at=remind_at, source=source,
+        status="todo", action=clean_action(action),
+    )  # fmt: skip
     db.add(task)
     await db.commit()
     return task
@@ -93,7 +97,9 @@ async def update(db: AsyncSession, user_id: uuid.UUID, task_id: uuid.UUID, **cha
             raise AppError(422, "validation_error", f"Priority must be one of {', '.join(PRIORITIES)}.")
         if key == "status" and value is not None and value not in STATUSES:
             raise AppError(422, "validation_error", f"Status must be one of {', '.join(STATUSES)}.")
-        if value is not None or key in ("due_at", "remind_at", "notes"):
+        if key == "action":
+            value = clean_action(value)
+        if value is not None or key in ("due_at", "remind_at", "notes", "action"):
             clean[key] = value
     for key, value in clean.items():
         setattr(task, key, value)
@@ -110,11 +116,23 @@ async def delete(db: AsyncSession, user_id: uuid.UUID, task_id: uuid.UUID) -> Ta
     return task
 
 
+def clean_action(action: dict | None) -> dict | None:
+    """Only known, well-formed actions are kept. Today: {"type": "call", "contact": "<name>"}."""
+    if not action:
+        return None
+    if action.get("type") == "call":
+        contact = " ".join(str(action.get("contact") or "").split())[:100]
+        if contact:
+            return {"type": "call", "contact": contact}
+    raise AppError(422, "validation_error", 'A task action must be {"type": "call", "contact": "<name>"}.')
+
+
 def describe(task: Task, tz: ZoneInfo) -> str:
     def fmt(dt: datetime | None) -> str:
         return dt.astimezone(tz).strftime("%a %d %b %Y %H:%M") if dt else "none"
 
+    call = f" call={task.action['contact']}" if task.action and task.action.get("type") == "call" else ""
     return (
         f"[task {task.id}] {task.title} | status={task.status} priority={task.priority} "
-        f"due={fmt(task.due_at)} remind={fmt(task.remind_at)}"
+        f"due={fmt(task.due_at)} remind={fmt(task.remind_at)}{call}"
     )

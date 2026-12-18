@@ -30,8 +30,18 @@ class TaskOut(BaseModel):
     remind_at: datetime | None
     completed_at: datetime | None
     source: str
+    action: dict | None = None
     created_at: datetime
     updated_at: datetime
+
+
+class TaskAction(BaseModel):
+    """What the reminder can do: today, call a contact (looked up on the phone)."""
+
+    model_config = ConfigDict(extra="forbid")
+
+    type: Literal["call"]
+    contact: str = Field(min_length=1, max_length=100)
 
 
 class TaskCreate(BaseModel):
@@ -42,6 +52,7 @@ class TaskCreate(BaseModel):
     priority: Priority = "medium"
     due_at: datetime | None = None
     remind_at: datetime | None = None
+    action: TaskAction | None = None
 
 
 class TaskUpdate(BaseModel):
@@ -53,6 +64,7 @@ class TaskUpdate(BaseModel):
     status: Status | None = None
     due_at: datetime | None = None
     remind_at: datetime | None = None
+    action: TaskAction | None = None
 
 
 def _aware(value: datetime | None) -> datetime | None:
@@ -74,7 +86,8 @@ async def list_tasks(
 @router.post("", response_model=TaskOut, status_code=status.HTTP_201_CREATED)
 async def create_task(body: TaskCreate, user: CurrentUser, db: DbSession) -> TaskOut:
     task = await task_service.create(
-        db, user.id, title=body.title, notes=body.notes, priority=body.priority, due_at=_aware(body.due_at), remind_at=_aware(body.remind_at)
+        db, user.id, title=body.title, notes=body.notes, priority=body.priority, due_at=_aware(body.due_at), remind_at=_aware(body.remind_at),
+        action=body.action.model_dump() if body.action else None,
     )
     return TaskOut.model_validate(task)
 

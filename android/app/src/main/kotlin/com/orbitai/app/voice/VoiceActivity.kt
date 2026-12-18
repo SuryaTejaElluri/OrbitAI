@@ -62,6 +62,16 @@ class VoiceActivity : ComponentActivity() {
     }
   }
 
+  override fun onStart() {
+    super.onStart()
+    com.orbitai.app.wake.ForegroundVoice.active++
+  }
+
+  override fun onStop() {
+    com.orbitai.app.wake.ForegroundVoice.active--
+    super.onStop()
+  }
+
   companion object {
     fun intent(context: Context, source: String): Intent =
       Intent(context, VoiceActivity::class.java)

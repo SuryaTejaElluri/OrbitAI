@@ -62,6 +62,11 @@ async def app(settings: Settings, llm: FakeProvider, stt: FakeSpeechToText) -> A
             await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
+        if POSTGRES_TEST_URL:  # the same row-level security as production (migration 0006)
+            from app.db.rls import setup_statements
+
+            for statement in setup_statements():
+                await conn.exec_driver_sql(statement)
     yield application
     if POSTGRES_TEST_URL:
         async with application.state.engine.begin() as conn:

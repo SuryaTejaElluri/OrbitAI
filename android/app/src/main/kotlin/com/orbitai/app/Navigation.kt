@@ -49,6 +49,14 @@ import com.orbitai.app.ui.workspace.ActivityScreen
 import com.orbitai.app.ui.workspace.MemoryScreen
 import com.orbitai.app.ui.workspace.TasksScreen
 import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
+import com.orbitai.app.ui.workspace.DevicesScreen
+import com.orbitai.app.ui.workspace.DocumentsScreen
+import com.orbitai.app.ui.workspace.PermissionsScreen
 
 /** Signed out -> sign-in screen; signed in -> the OrbitAI shell. Switches automatically when the session changes. */
 @Composable
@@ -57,7 +65,15 @@ fun OrbitRoot(container: AppContainer) {
   when {
     !state.loaded -> Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) { OrbitOrb(96.dp) }
     state.session == null -> AuthScreen(container)
-    else -> AppShell(container)
+    else -> {
+      var introDone by remember { mutableStateOf(container.voicePrefs.permissionsIntroDone) }
+      if (!introDone) {
+        PermissionsScreen(container) {
+          container.voicePrefs.permissionsIntroDone = true
+          introDone = true
+        }
+      } else AppShell(container)
+    }
   }
 }
 
@@ -98,6 +114,12 @@ fun AppShell(container: AppContainer) {
   LaunchedEffect(Unit) {
     container.deviceRegistrar.register()
     container.workspace.syncReminders() // phone alarms for tasks created on other devices
+  }
+  // Live sync while the app is on screen: changes made on other devices arrive at once.
+  LifecycleEventEffect(Lifecycle.Event.ON_START) { container.liveSync.start() }
+  LifecycleEventEffect(Lifecycle.Event.ON_STOP) { container.liveSync.stop() }
+  LaunchedEffect(Unit) {
+    container.liveSync.changes.collect { topics -> if ("tasks" in topics) container.workspace.syncReminders() }
   }
 
   Scaffold(
@@ -154,26 +176,8 @@ fun AppShell(container: AppContainer) {
           entry<Memory> { MemoryScreen(container) }
           entry<More> { MoreScreen(onOpen = { key -> backStack.add(key) }) }
           entry<Tasks> { TasksScreen(container, onBack = { backStack.removeLastOrNull() }) }
-          entry<Research> {
-            ComingSoonScreen(
-              title = "Research & Documents",
-              icon = Icons.Outlined.TravelExplore,
-              phase = "Ready on the web dashboard",
-              summary = "Upload PDFs and notes from your laptop's web dashboard, then ask OrbitAI about them here, by chat or voice.",
-              points = listOf("PDF, Markdown and text uploads (web)", "Answers that name the source document", "Works in voice too: \"What does my Atlas doc say about the launch?\""),
-              onBack = { backStack.removeLastOrNull() },
-            )
-          }
-          entry<Devices> {
-            ComingSoonScreen(
-              title = "Connected Devices",
-              icon = Icons.Outlined.Devices,
-              phase = "Phase 5",
-              summary = "Your phone, earbuds, laptop and watch sharing one live context.",
-              points = listOf("Live sync over WebSockets", "Windows desktop companion", "Wear OS watch (Phase 6)"),
-              onBack = { backStack.removeLastOrNull() },
-            )
-          }
+          entry<Research> { DocumentsScreen(container, onBack = { backStack.removeLastOrNull() }) }
+          entry<Devices> { DevicesScreen(container, onBack = { backStack.removeLastOrNull() }) }
           entry<AgentActivity> { ActivityScreen(container, onBack = { backStack.removeLastOrNull() }) }
           entry<SettingsKey> { SettingsScreen(container = container, onBack = { backStack.removeLastOrNull() }) }
         },

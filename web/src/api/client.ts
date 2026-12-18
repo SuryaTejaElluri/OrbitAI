@@ -1,17 +1,18 @@
 import type {
   AgentRun,
   ApprovalItem,
+  ChatResponse,
+  Conversation,
+  ConversationDetail,
+  ConversationList,
+  Device,
   DocumentInfo,
+  Health,
   Memory,
   MemoryList,
   Passage,
   Suggestion,
   Task,
-  ChatResponse,
-  Conversation,
-  ConversationDetail,
-  ConversationList,
-  Health,
   TokenPair,
   User,
 } from './types'
@@ -65,8 +66,24 @@ export function hasSession(): boolean {
   return accessToken !== null
 }
 
+/** For the live-sync socket, which sends the token in its first message (never in the URL). */
+export function currentAccessToken(): string | null {
+  return accessToken
+}
+
+/** A random id for this browser (not secret): lets live-sync hints about our own changes be skipped. */
+export function installationId(): string {
+  const key = 'orbit.installation'
+  let id = localStorage.getItem(key)
+  if (!id) {
+    id = 'web' + Array.from(crypto.getRandomValues(new Uint8Array(12)), (b) => b.toString(16).padStart(2, '0')).join('')
+    localStorage.setItem(key, id)
+  }
+  return id
+}
+
 async function send(path: string, init: RequestInit, withAuth: boolean): Promise<Response> {
-  const headers: Record<string, string> = { ...CLIENT_HEADERS }
+  const headers: Record<string, string> = { ...CLIENT_HEADERS, 'X-Orbit-Installation': installationId() }
   if (init.body !== undefined && !(init.body instanceof FormData)) headers['Content-Type'] = 'application/json'
   if (withAuth && accessToken) headers['Authorization'] = `Bearer ${accessToken}`
   try {
@@ -203,6 +220,12 @@ export const api = {
   approvals: () => request<ApprovalItem[]>('approvals?status=pending'),
   approve: (id: string) => request<ApprovalItem>(`approvals/${encodeURIComponent(id)}/approve`, post()),
   reject: (id: string) => request<ApprovalItem>(`approvals/${encodeURIComponent(id)}/reject`, post()),
+
+  // ---- Phase 5: devices ----
+  devices: () => request<Device[]>('devices'),
+  deleteDevice: (id: string) => request<void>(`devices/${encodeURIComponent(id)}`, { method: 'DELETE' }),
+  registerThisBrowser: () =>
+    request<Device>('devices', post({ installation_id: installationId(), name: deviceName(), platform: 'web' })),
 }
 
 function deviceName(): string {
