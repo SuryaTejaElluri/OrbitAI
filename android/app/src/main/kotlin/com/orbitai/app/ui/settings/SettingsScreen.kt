@@ -50,6 +50,9 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.semantics.Role
 import com.orbitai.app.voice.TalkNotification
+import com.orbitai.app.voice.NATURAL_VOICES
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.material3.FilterChip
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -137,6 +140,34 @@ private fun VoiceSettings(container: AppContainer) {
     ) {
       lockScreen = it
       prefs.allowOnLockScreen = it
+    }
+    var natural by remember { mutableStateOf(prefs.naturalVoice) }
+    var voiceName by remember { mutableStateOf(prefs.voiceName) }
+    val scope = rememberCoroutineScope()
+    SwitchRow(
+      title = "Natural voice",
+      detail = "OrbitAI's lifelike voice, streamed from the server (uses your OpenAI account, about a cent per few replies). Off: your phone's free built-in voice.",
+      checked = natural,
+    ) {
+      natural = it
+      prefs.naturalVoice = it
+    }
+    if (natural) {
+      Row(Modifier.fillMaxWidth().horizontalScroll(rememberScrollState()), horizontalArrangement = Arrangement.spacedBy(Spacing.sm)) {
+        NATURAL_VOICES.forEach { (id, label) ->
+          FilterChip(
+            selected = voiceName == id,
+            onClick = {
+              voiceName = id
+              prefs.voiceName = id
+            },
+            label = { Text(label) },
+          )
+        }
+      }
+    }
+    TextButton(onClick = { scope.launch { container.speaker.speak("Hi, I'm OrbitAI. This is how I'll sound in your earbuds.") } }) {
+      Text("Play a sample")
     }
     SwitchRow(
       title = "Talk notification",

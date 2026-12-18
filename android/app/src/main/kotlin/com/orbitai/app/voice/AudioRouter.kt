@@ -36,7 +36,13 @@ class AudioRouter(context: Context) {
   suspend fun routeMicToHeadset(): String? {
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
       val device = audio.availableCommunicationDevices.firstOrNull { it.type in headsetTypes } ?: return null
-      return if (audio.setCommunicationDevice(device)) device.productName?.toString() ?: "Bluetooth headset" else null
+      if (!audio.setCommunicationDevice(device)) return null
+      // The Bluetooth voice link takes a moment to open; recording before it's up loses the first words.
+      repeat(16) {
+        if (audio.communicationDevice?.id == device.id) return device.productName?.toString() ?: "Bluetooth headset"
+        delay(50)
+      }
+      return device.productName?.toString() ?: "Bluetooth headset"
     }
     // Android 10-11: classic Bluetooth SCO.
     @Suppress("DEPRECATION")

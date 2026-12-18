@@ -20,6 +20,7 @@ from app.db.session import create_engine, create_sessionmaker
 from app.embeddings import Embedder, build_embedder
 from app.llm import LLMProvider, build_llm_provider
 from app.speech import SpeechToText, build_speech_to_text
+from app.speech.tts import build_text_to_speech
 
 logger = logging.getLogger("orbit")
 
@@ -59,6 +60,7 @@ def create_app(
     app.state.llm = llm or build_llm_provider(settings)
     app.state.stt = stt or build_speech_to_text(settings)
     app.state.embedder = embedder or build_embedder(settings)
+    app.state.tts = build_text_to_speech(settings)
 
     app.add_middleware(
         CORSMiddleware,

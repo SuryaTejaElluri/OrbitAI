@@ -7,6 +7,8 @@ import com.orbitai.app.data.DeviceRegistrar
 import com.orbitai.app.data.VoiceRepository
 import com.orbitai.app.voice.AudioRouter
 import com.orbitai.app.voice.MicCapture
+import com.orbitai.app.voice.NaturalSpeaker
+import com.orbitai.app.voice.SmartSpeaker
 import com.orbitai.app.voice.SpeechCapture
 import com.orbitai.app.voice.Speaker
 import com.orbitai.app.voice.TtsSpeaker
@@ -70,10 +72,16 @@ class AppContainer(context: Context) {
   val voiceRepository = VoiceRepository(api)
   val deviceRegistrar = DeviceRegistrar(context.applicationContext, api)
 
-  // Voice: Android's audio routing + on-device text-to-speech.
+  // Voice: Android's audio routing; replies in OrbitAI's natural voice, or the phone's own (free) voice.
   val audioRouter = AudioRouter(context.applicationContext)
-  val speaker: Speaker by lazy { TtsSpeaker(context.applicationContext) }
   val voicePrefs = VoicePrefs(context.applicationContext)
+  val speaker: Speaker by lazy {
+    SmartSpeaker(
+      natural = NaturalSpeaker(api) { voicePrefs.voiceName },
+      phone = TtsSpeaker(context.applicationContext),
+      useNatural = { voicePrefs.naturalVoice },
+    )
+  }
 
   fun newCapture(): SpeechCapture = MicCapture(appContext, audioRouter)
 

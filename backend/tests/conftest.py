@@ -32,6 +32,7 @@ def settings(tmp_path: Path) -> Settings:
         database_url=POSTGRES_TEST_URL or f"sqlite+aiosqlite:///{(tmp_path / 'test.db').as_posix()}",
         jwt_secret="test-secret-" + "x" * 40,
         llm_provider="fake",
+        tts_provider="fake",
         history_messages_limit=4,
     )
 

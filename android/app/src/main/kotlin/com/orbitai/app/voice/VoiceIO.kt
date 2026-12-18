@@ -29,7 +29,22 @@ sealed interface CaptureResult {
   class Audio(val wav: ByteArray, val inputName: String?) : CaptureResult
 
   data object NoSpeech : CaptureResult
+
+  /** The microphone delivered pure digital silence: Android or another app is blocking it. */
+  data object MicBlocked : CaptureResult
 }
+
+/**
+ * Decide what a finished recording means. A real microphone always has some noise; samples that are
+ * exactly zero for a whole second mean the OS silenced the mic (e.g. over the lock screen).
+ */
+fun classifyCapture(peakLevel: Float, recordedMs: Int, heardSpeech: Boolean, finishedByUser: Boolean, timedOutWithoutSpeech: Boolean): String =
+  when {
+    peakLevel == 0f && recordedMs >= 1000 -> "blocked"
+    peakLevel == 0f -> "no_speech" // too short to tell, and nothing to send anyway
+    timedOutWithoutSpeech || (!heardSpeech && !finishedByUser) || recordedMs < 250 -> "no_speech"
+    else -> "audio"
+  }
 
 /** Records one spoken request. */
 interface SpeechCapture {
@@ -68,11 +83,22 @@ class MicCapture(private val context: Context, private val router: AudioRouter) 
   override suspend fun capture(onLevel: (Float) -> Unit): CaptureResult =
     withContext(Dispatchers.IO) {
       finishRequested = false
-      debugSampleInput()?.let { return@withContext it }
       check(ContextCompat.checkSelfPermission(context, Manifest.permission.RECORD_AUDIO) == PackageManager.PERMISSION_GRANTED) {
         "Microphone permission missing"
       }
+      // Hold the mic with a foreground service for the length of this request (lock screen safe).
+      VoiceCaptureService.start(context)
+      try {
+        debugSampleInput()?.let { return@withContext it }
+        record(onLevel)
+      } finally {
+        VoiceCaptureService.stop(context)
+      }
+    }
 
+  @SuppressLint("MissingPermission") // checked by capture()
+  private suspend fun record(onLevel: (Float) -> Unit): CaptureResult =
+    withContext(Dispatchers.IO) {
       val headset = router.routeMicToHeadset()
       val source = if (headset != null) MediaRecorder.AudioSource.VOICE_COMMUNICATION else MediaRecorder.AudioSource.VOICE_RECOGNITION
       val minBuffer = AudioRecord.getMinBufferSize(SAMPLE_RATE, AudioFormat.CHANNEL_IN_MONO, AudioFormat.ENCODING_PCM_16BIT)
@@ -82,6 +108,7 @@ class MicCapture(private val context: Context, private val router: AudioRouter) 
       val frame = ShortArray(FRAME_SAMPLES)
       val bytes = ByteArray(FRAME_SAMPLES * 2)
       var outcome = EndpointDetector.Decision.Continue
+      var peak = 0f
       try {
         recorder.startRecording()
         while (isActive && !finishRequested && outcome == EndpointDetector.Decision.Continue) {
@@ -93,6 +120,7 @@ class MicCapture(private val context: Context, private val router: AudioRouter) 
           }
           pcm.write(bytes, 0, read * 2)
           val level = rms(frame, read)
+          peak = maxOf(peak, level)
           onLevel((level * 8f).coerceIn(0f, 1f))
           outcome = endpoint.push(level, read * 1000 / SAMPLE_RATE)
         }
@@ -103,10 +131,11 @@ class MicCapture(private val context: Context, private val router: AudioRouter) 
         detector = null
         hold = false
       }
-      if (outcome == EndpointDetector.Decision.NoSpeech || (!endpoint.heardSpeech && !finishRequested) || pcm.size() < SAMPLE_RATE / 4) {
-        CaptureResult.NoSpeech
-      } else {
-        CaptureResult.Audio(pcm16ToWav(pcm.toByteArray()), headset)
+      val recordedMs = pcm.size() / 2 * 1000 / SAMPLE_RATE
+      when (classifyCapture(peak, recordedMs, endpoint.heardSpeech, finishRequested, outcome == EndpointDetector.Decision.NoSpeech)) {
+        "blocked" -> CaptureResult.MicBlocked
+        "no_speech" -> CaptureResult.NoSpeech
+        else -> CaptureResult.Audio(pcm16ToWav(pcm.toByteArray()), headset)
       }
     }
 
@@ -153,7 +182,10 @@ class TtsSpeaker(context: Context) : Speaker {
 
   override suspend fun speak(text: String) {
     if (!ready.await()) return // no TTS engine on this device: the reply is still shown on screen
-    tts.language = Locale.getDefault()
+    if (!voiceChosen) {
+      chooseBestVoice()
+      voiceChosen = true
+    }
     val id = UUID.randomUUID().toString()
     suspendCancellableCoroutine { cont ->
       synchronized(pending) { pending[id] = { if (cont.isActive) cont.resume(Unit) } }
@@ -168,6 +200,28 @@ class TtsSpeaker(context: Context) : Speaker {
   }
 
   fun shutdown() = tts.shutdown()
+
+  @Volatile private var voiceChosen = false
+
+  /**
+   * Pick the most natural installed voice for the phone's language (highest quality, works offline),
+   * instead of the engine's default. Falls back to the default language voice.
+   */
+  private fun chooseBestVoice() {
+    val locale = Locale.getDefault()
+    val best =
+      runCatching { tts.voices }
+        .getOrNull()
+        .orEmpty()
+        .filter { v ->
+          v.locale.language == locale.language &&
+            !v.isNetworkConnectionRequired &&
+            TextToSpeech.Engine.KEY_FEATURE_NOT_INSTALLED !in v.features
+        }
+        .sortedWith(compareByDescending<android.speech.tts.Voice> { it.locale.country == locale.country }.thenByDescending { it.quality }.thenBy { it.latency })
+        .firstOrNull()
+    if (best != null) tts.voice = best else tts.language = locale
+  }
 }
 
 /** Strip Markdown symbols so they aren't read aloud. */

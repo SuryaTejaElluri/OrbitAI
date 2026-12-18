@@ -7,6 +7,9 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <!-- Optional "Talk to OrbitAI" notification. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
+    <!-- Hold the microphone while recording a request over the lock screen ("OrbitAI is listening"). -->
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
+    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MICROPHONE" />
 
     <uses-feature android:name="android.hardware.microphone" android:required="false" />
 
@@ -76,6 +79,12 @@
             </intent-filter>
             <meta-data android:name="android.speech" android:resource="@xml/recognition_service" />
         </service>
+
+        <!-- Runs only while a spoken request is being recorded. -->
+        <service
+            android:name=".voice.VoiceCaptureService"
+            android:exported="false"
+            android:foregroundServiceType="microphone" />
 
         <!-- Quick Settings tile. -->
         <service

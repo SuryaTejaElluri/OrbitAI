@@ -6,6 +6,10 @@ import uuid
 from typing import Annotated
 
 from fastapi import APIRouter, File, Form, Request, UploadFile
+from fastapi.responses import StreamingResponse
+from pydantic import BaseModel, ConfigDict, Field
+
+from app.speech.tts import PCM_SAMPLE_RATE, VOICES, TextToSpeech, TtsError
 
 from app.api.deps import CurrentUser, DbSession, EmbedderDep, LLMDep, SettingsDep
 from app.core.config import Settings
@@ -52,6 +56,46 @@ async def _transcribe(stt: SpeechToText, data: bytes, filename: str, content_typ
     if not text:
         raise AppError(422, "no_speech", "I didn't catch that. Try again.")
     return text[:MAX_MESSAGE_LENGTH]
+
+
+class SpeakRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    text: str = Field(min_length=1, max_length=4000)
+    voice: str | None = Field(default=None, max_length=16)
+
+
+@router.post("/speak", response_class=StreamingResponse)
+async def speak(body: SpeakRequest, user: CurrentUser, request: Request, settings: SettingsDep) -> StreamingResponse:
+    """Natural voice for a reply, streamed as raw PCM (24 kHz, 16-bit, mono) so playback starts at once."""
+    text = " ".join(body.text.split())
+    if not text:
+        raise AppError(422, "validation_error", "Text must not be blank.")
+    voice = (body.voice or settings.openai_tts_voice).lower()
+    if voice not in VOICES:
+        raise AppError(422, "unknown_voice", f"Choose one of: {', '.join(VOICES)}.")
+    tts: TextToSpeech = request.app.state.tts
+    chunks = tts.stream(text, voice)
+    try:
+        first = await anext(chunks)  # fail cleanly (JSON error) before the stream starts
+    except StopAsyncIteration:
+        first = b""
+    except TtsError as exc:
+        raise AppError(502, "tts_unavailable", "The natural voice is unavailable right now.") from exc
+
+    async def body_stream():
+        yield first
+        try:
+            async for chunk in chunks:
+                yield chunk
+        except TtsError:
+            return  # the client already has audio; it simply ends early
+
+    return StreamingResponse(
+        body_stream(),
+        media_type="audio/pcm",
+        headers={"X-Audio-Sample-Rate": str(PCM_SAMPLE_RATE), "X-Audio-Channels": "1", "Cache-Control": "no-store"},
+    )
 
 
 @router.post("/transcribe", response_model=TranscriptionOut)

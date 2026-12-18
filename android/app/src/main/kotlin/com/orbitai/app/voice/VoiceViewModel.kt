@@ -54,6 +54,14 @@ class VoiceViewModel(
           when (val result = capture.capture { level -> _state.update { it.copy(level = level) } }) {
             CaptureResult.NoSpeech ->
               _state.update { it.copy(phase = VoicePhase.Idle, level = 0f, error = "I didn't hear anything. Tap and speak, or hold while you talk.") }
+            CaptureResult.MicBlocked ->
+              _state.update {
+                it.copy(
+                  phase = VoicePhase.Idle,
+                  level = 0f,
+                  error = "Android blocked the microphone. Unlock the phone and try again, and check that OrbitAI's microphone permission is set to \"Allow\".",
+                )
+              }
             is CaptureResult.Audio -> answer(result)
           }
         } catch (e: CancellationException) {
@@ -128,6 +136,16 @@ class VoicePrefs(context: Context) {
   var allowOnLockScreen: Boolean
     get() = prefs.getBoolean("lock_screen", true)
     set(value) = prefs.edit { putBoolean("lock_screen", value) }
+
+  /** Speak replies with OrbitAI's natural voice (streamed from the server) instead of the phone's voice. */
+  var naturalVoice: Boolean
+    get() = prefs.getBoolean("natural_voice", true)
+    set(value) = prefs.edit { putBoolean("natural_voice", value) }
+
+  /** Natural voice id (see NATURAL_VOICES). */
+  var voiceName: String
+    get() = prefs.getString("voice_name", "coral") ?: "coral"
+    set(value) = prefs.edit { putString("voice_name", value) }
 
   /** Show a persistent "Talk to OrbitAI" notification. */
   var talkNotification: Boolean

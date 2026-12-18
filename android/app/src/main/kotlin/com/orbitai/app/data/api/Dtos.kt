@@ -93,6 +93,8 @@ data class VoiceTurnDto(
   @SerialName("assistant_message") val assistantMessage: MessageDto,
 )
 
+@Serializable data class SpeakRequest(val text: String, val voice: String? = null)
+
 @Serializable
 data class DeviceRequest(
   @SerialName("installation_id") val installationId: String,

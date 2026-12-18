@@ -83,6 +83,11 @@ class Settings(BaseSettings):
     openai_transcribe_model: str = "gpt-4o-mini-transcribe"
     voice_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
 
+    # Natural spoken replies (uses OPENAI_API_KEY). Clients can fall back to their own voice.
+    tts_provider: Literal["openai", "fake"] = "openai"
+    openai_tts_model: str = "gpt-4o-mini-tts"
+    openai_tts_voice: str = "coral"
+
     gemini_api_key: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("GEMINI_API_KEY", "ORBIT_GEMINI_API_KEY", "gemini_api_key"),

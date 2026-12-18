@@ -2,6 +2,8 @@ package com.orbitai.app.data.api
 
 import okhttp3.MultipartBody
 import okhttp3.RequestBody
+import okhttp3.ResponseBody
+import retrofit2.http.Streaming
 import retrofit2.Response
 import retrofit2.http.Multipart
 import retrofit2.http.Part
@@ -44,4 +46,7 @@ interface OrbitApi {
   suspend fun voiceTurn(@Part audio: MultipartBody.Part, @Part("conversation_id") conversationId: RequestBody?): VoiceTurnDto
 
   @POST("devices") suspend fun registerDevice(@Body body: DeviceRequest): DeviceDto
+
+  /** Natural voice: raw 24 kHz 16-bit mono PCM, streamed. */
+  @Streaming @POST("voice/speak") suspend fun speak(@Body body: SpeakRequest): ResponseBody
 }
