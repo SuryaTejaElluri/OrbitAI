@@ -1,0 +1,95 @@
+package com.orbitai.app.data.api
+
+import kotlinx.serialization.SerialName
+import kotlinx.serialization.Serializable
+
+// Mirrors docs/API_CONTRACTS.md (backend /api/v1).
+
+@Serializable
+data class RegisterRequest(
+  val email: String,
+  val password: String,
+  @SerialName("display_name") val displayName: String? = null,
+  @SerialName("device_name") val deviceName: String? = null,
+)
+
+@Serializable
+data class LoginRequest(
+  val email: String,
+  val password: String,
+  @SerialName("device_name") val deviceName: String? = null,
+)
+
+@Serializable data class RefreshRequest(@SerialName("refresh_token") val refreshToken: String)
+
+@Serializable
+data class TokenPair(
+  @SerialName("access_token") val accessToken: String,
+  @SerialName("refresh_token") val refreshToken: String,
+  @SerialName("token_type") val tokenType: String = "bearer",
+  @SerialName("expires_in") val expiresIn: Int = 0,
+)
+
+@Serializable
+data class UserDto(
+  val id: String,
+  val email: String,
+  @SerialName("display_name") val displayName: String? = null,
+  @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class ChatRequest(
+  val message: String,
+  @SerialName("conversation_id") val conversationId: String? = null,
+  val channel: String = "text",
+)
+
+@Serializable
+data class MessageDto(
+  val id: String,
+  val role: String,
+  val content: String,
+  val channel: String = "text",
+  @SerialName("created_at") val createdAt: String,
+)
+
+@Serializable
+data class ChatResponse(
+  @SerialName("conversation_id") val conversationId: String,
+  @SerialName("user_message") val userMessage: MessageDto,
+  @SerialName("assistant_message") val assistantMessage: MessageDto,
+)
+
+@Serializable
+data class ConversationDto(
+  val id: String,
+  val title: String,
+  @SerialName("created_at") val createdAt: String,
+  @SerialName("updated_at") val updatedAt: String,
+  @SerialName("message_count") val messageCount: Int,
+)
+
+@Serializable
+data class ConversationDetailDto(
+  val id: String,
+  val title: String,
+  @SerialName("updated_at") val updatedAt: String,
+  @SerialName("message_count") val messageCount: Int,
+  val messages: List<MessageDto>,
+)
+
+@Serializable data class ConversationListDto(val items: List<ConversationDto>, val total: Int)
+
+@Serializable data class RenameRequest(val title: String)
+
+@Serializable data class HealthDto(val status: String, val version: String)
+
+@Serializable data class ErrorEnvelope(val error: ErrorBody)
+
+@Serializable
+data class ErrorBody(
+  val code: String,
+  val message: String,
+  @SerialName("request_id") val requestId: String? = null,
+)

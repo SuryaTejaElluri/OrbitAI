@@ -24,7 +24,7 @@ Bluetooth earbuds are used through the operating system's standard audio routing
 - [Environment & dependencies](docs/ENVIRONMENT.md)
 
 ## Current status
-Phase 1A (backend foundation) is done and tested: auth, chat with conversation history, Gemini provider, SQLite/PostgreSQL support. Next: Phase 1B, the Android app. See the [roadmap](docs/ROADMAP.md).
+Phase 1A (backend) and Phase 1B (Android app) are done and tested: sign-in, encrypted sessions, AI chat with history, Neon Postgres, OpenAI. Next: Phase 1C, the laptop web dashboard, and testing the app on a real phone. See the [roadmap](docs/ROADMAP.md).
 
 ## Running the backend (development)
 
@@ -48,6 +48,19 @@ pytest                                # fast, local SQLite
 python -m scripts.test_on_postgres    # same suite on your Postgres server, in a separate orbit_test database
 python -m scripts.check_db            # connection, version, pgvector, encryption, migration state
 ```
+
+## Running the Android app (development)
+
+Install the toolchain once (everything goes to `D:\Android`): `powershell -File tools\setup-android.ps1`
+
+```powershell
+cd android
+.\gradlew.bat testDebugUnitTest      # unit tests
+.\gradlew.bat installDebug           # build and install on a running emulator or USB-connected phone
+```
+
+Start the backend first (see above). The debug app talks to `http://10.0.2.2:8000/api/v1/`, which is the laptop as seen from the emulator.
+To point it elsewhere: `.\gradlew.bat installDebug -Porbit.apiBaseUrl=https://your-server/api/v1/`
 
 ## Security principles
 - Secrets only in environment variables. AI keys never reach Android or web code.

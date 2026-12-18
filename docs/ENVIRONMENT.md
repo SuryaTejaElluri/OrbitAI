@@ -39,8 +39,12 @@ FastAPI, Uvicorn, Pydantic Settings, SQLAlchemy 2 (async), asyncpg, aiosqlite, A
 Later: LangGraph (Phase 4), pgvector (Phase 3), firebase-admin (Phase 2).
 Dev: pytest, pytest-asyncio.
 
-## Android dependencies (Phase 1B)
-Kotlin, Jetpack Compose (Material 3), Navigation Compose, Retrofit + OkHttp + kotlinx.serialization, Hilt, DataStore + Android Keystore (token encryption), Firebase Cloud Messaging (Phase 2).
+## Android (Phase 1B)
+Toolchain lives on D: (installed by `tools/setup-android.ps1`): Android Studio in `D:\Android\Android Studio`, SDK in `D:\Android\Sdk`, Gradle cache in `D:\Android\.gradle`, emulator `Orbit_Phone` (Android 16) in `D:\Android\avd`.
+
+Dependencies: Kotlin 2.3, Android Gradle Plugin 9, Jetpack Compose (Material 3), Navigation 3, Retrofit + OkHttp + kotlinx.serialization, DataStore + Android Keystore (token encryption). Dependency injection is a small manual `AppContainer` (no Hilt) to keep builds simple. Firebase Cloud Messaging arrives in Phase 2.
+
+Backend address is a build setting: the default `http://10.0.2.2:8000/api/v1/` is the laptop as seen from the emulator. Override it with `gradlew assembleDebug -Porbit.apiBaseUrl=https://your-server/api/v1/`. Debug builds allow plain HTTP for local testing; release builds are HTTPS-only.
 
 ## Web dependencies (Phase 1C)
 React, Vite, TypeScript, TanStack Query, React Router.

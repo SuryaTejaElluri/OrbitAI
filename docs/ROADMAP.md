@@ -18,10 +18,11 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [x] Full test suite passes on Postgres (`python -m scripts.test_on_postgres`, uses a separate `orbit_test` database)
 - [ ] Login rate limiting (before any public deployment)
 
-**1B Android app** (needs Android Studio)
-- [ ] Kotlin + Compose project, dark design system, navigation shell (9 primary screens as placeholders)
-- [ ] Login / register, encrypted token storage, auto-refresh
-- [ ] Chat screen + conversation history against the backend
+**1B Android app** ✅ done (15 unit tests passing; verified end to end on the Android 16 emulator against the backend with real OpenAI replies)
+- [x] Kotlin + Compose project (AGP 9, Navigation 3), dark design system, 5-tab shell covering the 9 primary screens (later-phase screens show what's coming)
+- [x] Sign in / create account with validation; tokens encrypted with an Android Keystore key; automatic refresh with rotation; sign-out revokes the token on the server
+- [x] Dashboard with live server status; chat with Markdown replies, retry on failure; conversation history with delete
+- [ ] Test on the real phone (needs the backend reachable from the phone: deployed, or the laptop's Wi-Fi IP)
 
 **1C Web dashboard** (laptop)
 - [ ] React + Vite + TypeScript, dark theme, login, chat, conversation history

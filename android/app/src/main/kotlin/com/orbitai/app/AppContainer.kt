@@ -1,0 +1,62 @@
+package com.orbitai.app
+
+import android.content.Context
+import com.orbitai.app.data.AuthRepository
+import com.orbitai.app.data.ChatRepository
+import com.orbitai.app.data.api.OrbitApi
+import com.orbitai.app.data.api.OrbitJson
+import com.orbitai.app.data.auth.AuthInterceptor
+import com.orbitai.app.data.auth.EncryptedTokenStore
+import com.orbitai.app.data.auth.HttpTokenRefresher
+import com.orbitai.app.data.auth.TokenAuthenticator
+import com.orbitai.app.data.auth.TokenStore
+import java.util.concurrent.TimeUnit
+import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.SupervisorJob
+import okhttp3.HttpUrl.Companion.toHttpUrl
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.OkHttpClient
+import okhttp3.logging.HttpLoggingInterceptor
+import retrofit2.Retrofit
+import retrofit2.converter.kotlinx.serialization.asConverterFactory
+
+/** Manual dependency container: one instance per process, created by [OrbitApp]. */
+class AppContainer(context: Context) {
+  val apiBaseUrl: String = BuildConfig.API_BASE_URL
+  private val baseUrl = apiBaseUrl.toHttpUrl()
+  private val appScope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
+
+  val tokenStore: TokenStore = EncryptedTokenStore(context.applicationContext, appScope)
+
+  private val baseClient: OkHttpClient =
+    OkHttpClient.Builder()
+      .connectTimeout(15, TimeUnit.SECONDS)
+      .readTimeout(60, TimeUnit.SECONDS) // AI replies can take a while
+      .writeTimeout(30, TimeUnit.SECONDS)
+      .build()
+
+  private val apiClient: OkHttpClient =
+    baseClient
+      .newBuilder()
+      .addInterceptor(AuthInterceptor(tokenStore))
+      .authenticator(TokenAuthenticator(tokenStore, HttpTokenRefresher(baseClient, baseUrl)))
+      .apply {
+        if (BuildConfig.DEBUG) {
+          // Headers are never logged: they carry tokens.
+          addInterceptor(HttpLoggingInterceptor().apply { level = HttpLoggingInterceptor.Level.BASIC })
+        }
+      }
+      .build()
+
+  private val api: OrbitApi =
+    Retrofit.Builder()
+      .baseUrl(baseUrl)
+      .client(apiClient)
+      .addConverterFactory(OrbitJson.asConverterFactory("application/json".toMediaType()))
+      .build()
+      .create(OrbitApi::class.java)
+
+  val authRepository = AuthRepository(api, tokenStore)
+  val chatRepository = ChatRepository(api)
+}
