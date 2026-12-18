@@ -1,0 +1,35 @@
+# Secrets
+.env
+*.env
+!.env.example
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.coverage
+htmlcov/
+
+# Local databases
+*.db
+*.sqlite3
+
+# Node
+node_modules/
+dist/
+
+# Android
+.gradle/
+build/
+local.properties
+*.keystore
+*.jks
+google-services.json
+
+# IDE / OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db

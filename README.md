@@ -1,0 +1,56 @@
+# OrbitAI
+
+**A personal AI operating system — one AI brain, multiple devices, one continuous personal context.**
+
+OrbitAI is a persistent personal intelligence layer. It connects your Android phone, Bluetooth earbuds (OnePlus Buds 3 first), Windows laptop and, later, a smartwatch to one backend. That backend remembers what matters, manages your tasks, coordinates your devices and runs approved workflows. It is not a chatbot wrapper. Specialized agents work over your own memory, tasks and documents, with you in control of what is stored and what is executed.
+
+## What it is made of
+
+| Part | Tech | Role |
+|---|---|---|
+| **Android app** (primary) | Kotlin, Jetpack Compose | Everyday assistant. Push-to-talk through your earbuds, also with the app closed (default-assistant gesture), spoken reminders, chat, memory, tasks. |
+| **Backend** (the brain) | Python, FastAPI, PostgreSQL + pgvector (Neon), LangGraph, OpenAI (Gemini optional) | Auth, agents, memory/RAG, tasks, reminders, sync, tool execution with approvals and audit. |
+| **Web dashboard** | React, TypeScript | Laptop companion: chat, memory/task management, agent activity, settings. |
+| Windows companion (later) | Python tray app | Notifications, sync, approved local automation. |
+| Wear OS app (later) | Kotlin | Reminders, quick voice, daily tasks. |
+
+Bluetooth earbuds are used through the operating system's standard audio routing. There is no custom Bluetooth protocol.
+
+## Documentation
+- [Architecture & decisions](docs/ARCHITECTURE.md)
+- [API contracts](docs/API_CONTRACTS.md)
+- [Database schema](docs/DATABASE_SCHEMA.md)
+- [Roadmap](docs/ROADMAP.md)
+- [Environment & dependencies](docs/ENVIRONMENT.md)
+
+## Current status
+Phase 1A (backend foundation) is done and tested: auth, chat with conversation history, Gemini provider, SQLite/PostgreSQL support. Next: Phase 1B, the Android app. See the [roadmap](docs/ROADMAP.md).
+
+## Running the backend (development)
+
+```powershell
+cd backend
+python -m venv .venv
+.\.venv\Scripts\Activate.ps1
+pip install -e ".[dev]"
+Copy-Item .env.example .env      # then add OPENAI_API_KEY and your Neon ORBIT_DATABASE_URL
+alembic upgrade head
+uvicorn app.main:create_app --factory --reload
+```
+
+The API is then at http://127.0.0.1:8000, with interactive docs at http://127.0.0.1:8000/docs.
+Without an AI key, set `ORBIT_LLM_PROVIDER=fake` to try the API offline.
+
+### Tests
+```powershell
+cd backend
+pytest                                # fast, local SQLite
+python -m scripts.test_on_postgres    # same suite on your Postgres server, in a separate orbit_test database
+python -m scripts.check_db            # connection, version, pgvector, encryption, migration state
+```
+
+## Security principles
+- Secrets only in environment variables. AI keys never reach Android or web code.
+- Every row is owned by a user and every query is scoped to the authenticated user.
+- Memories are stored intentionally, never automatically from every conversation.
+- Sensitive or irreversible agent actions require explicit approval and are audit-logged.
