@@ -5,6 +5,7 @@ from fastapi import APIRouter, Request, Response, status
 from app.api.deps import CurrentUser, DbSession, SettingsDep
 from app.core.config import Settings
 from app.core.errors import unauthorized
+from app.core.rate_limit import check_auth_rate
 from app.schemas.auth import LoginRequest, RefreshRequest, RegisterRequest, TokenPair, UserOut
 from app.services import auth_service
 
@@ -50,6 +51,7 @@ def _refresh_token_from(request: Request, body: RefreshRequest | None) -> str | 
 async def register(
     body: RegisterRequest, request: Request, response: Response, db: DbSession, settings: SettingsDep
 ) -> TokenPair:
+    check_auth_rate(request, body.email)
     tokens = await auth_service.register(
         db,
         settings,
@@ -65,6 +67,7 @@ async def register(
 async def login(
     body: LoginRequest, request: Request, response: Response, db: DbSession, settings: SettingsDep
 ) -> TokenPair:
+    check_auth_rate(request, body.email)
     tokens = await auth_service.login(
         db, settings, email=body.email, password=body.password, device_name=body.device_name
     )

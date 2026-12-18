@@ -85,15 +85,18 @@ Message length: 1–8000 characters. In Phase 4 the response gains `agent_run_id
 
 ---
 
-## Memories 🔜 Phase 3
+## Memories ✅ (Phase 3)
 | Method | Path | Notes |
 |---|---|---|
-| GET | `/memories?query=&kind=&limit=` | With `query` → semantic search (pgvector) |
-| POST | `/memories` | `{content, kind: fact|preference|goal|event|note, importance 1–5, expires_at?}` |
-| PATCH | `/memories/{id}` | edit content / importance / pin |
+| GET | `/memories?query=&kind=&limit=&offset=` | Without `query`: newest first, pinned on top. With `query`: semantic search, `score` = cosine similarity |
+| POST | `/memories` | `{content, kind: fact|preference|goal|event|note, importance 1–5}` → `201` |
+| PATCH | `/memories/{id}` | `{content?, kind?, importance?, pinned?}`; editing the content re-embeds it |
 | DELETE | `/memories/{id}` | hard delete, including the embedding |
-| GET | `/memories/suggestions` | agent-proposed memories awaiting confirmation |
-| POST | `/memories/suggestions/{id}/accept` · `/reject` | |
+| DELETE | `/memories?confirm=true` | delete all → `{deleted: n}` |
+| GET | `/memories/suggestions` | 🔜 agent-proposed memories awaiting confirmation |
+
+`POST /chat` and `POST /voice/turn` also return `saved_memories: Memory[]`. It's non-empty only when the
+user explicitly asked OrbitAI to remember something.
 
 ## Tasks 🔜 Phase 4 (CRUD can arrive with Phase 3)
 | Method | Path | Notes |

@@ -6,6 +6,8 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.schemas.memory import MemoryOut
+
 MAX_MESSAGE_LENGTH = 8000
 
 
@@ -39,6 +41,8 @@ class ChatResponse(BaseModel):
     conversation_id: uuid.UUID
     user_message: MessageOut
     assistant_message: MessageOut
+    # Memories created by this message (only when the user explicitly asked to remember something).
+    saved_memories: list[MemoryOut] = []
 
 
 class ConversationOut(BaseModel):

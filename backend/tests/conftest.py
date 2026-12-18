@@ -9,9 +9,11 @@ import pytest
 from fastapi import FastAPI
 
 from app.core.config import Settings
+from app.core.rate_limit import account_limiter, ip_limiter
 from app.db.base import Base
 from app.llm.fake import FakeProvider
 from app.main import create_app
+from app.embeddings import HashingEmbedder
 from app.speech import FakeSpeechToText
 
 PASSWORD = "correct-horse-battery"
@@ -39,6 +41,13 @@ def llm() -> FakeProvider:
     return FakeProvider()
 
 
+@pytest.fixture(autouse=True)
+def _reset_rate_limits():
+    account_limiter.reset()
+    ip_limiter.reset()
+    yield
+
+
 @pytest.fixture
 def stt() -> FakeSpeechToText:
     return FakeSpeechToText()
@@ -46,8 +55,10 @@ def stt() -> FakeSpeechToText:
 
 @pytest.fixture
 async def app(settings: Settings, llm: FakeProvider, stt: FakeSpeechToText) -> AsyncIterator[FastAPI]:
-    application = create_app(settings, llm=llm, stt=stt)
+    application = create_app(settings, llm=llm, stt=stt, embedder=HashingEmbedder())
     async with application.state.engine.begin() as conn:
+        if POSTGRES_TEST_URL:
+            await conn.exec_driver_sql("CREATE EXTENSION IF NOT EXISTS vector")
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)
     yield application

@@ -61,6 +61,9 @@ class Settings(BaseSettings):
 
     cors_origins: str = "http://localhost:5173"
 
+    # Folder with the built web dashboard (web/dist). When set, the backend serves it at "/".
+    web_dist_dir: str | None = None
+
     llm_provider: Literal["openai", "gemini", "fake"] = "openai"
 
     openai_api_key: SecretStr | None = Field(
@@ -70,6 +73,10 @@ class Settings(BaseSettings):
     openai_model: str = "gpt-5.4-mini"
     # Sent only when set; leave empty for models without reasoning controls.
     openai_reasoning_effort: str | None = "low"
+
+    # Embeddings for semantic memory search (uses OPENAI_API_KEY).
+    embedding_provider: Literal["openai", "fake"] = "openai"
+    openai_embedding_model: str = "text-embedding-3-small"
 
     # Speech-to-text for voice turns (uses OPENAI_API_KEY).
     stt_provider: Literal["openai", "fake"] = "openai"

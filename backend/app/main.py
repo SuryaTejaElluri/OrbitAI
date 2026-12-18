@@ -14,7 +14,10 @@ from app.api import api_router
 from app.core.config import Settings, get_settings
 from app.core.errors import register_exception_handlers
 from app.core.request_id import RequestIDMiddleware
+from app.core.web import SecurityHeadersMiddleware, mount_web_dashboard
+from pathlib import Path
 from app.db.session import create_engine, create_sessionmaker
+from app.embeddings import Embedder, build_embedder
 from app.llm import LLMProvider, build_llm_provider
 from app.speech import SpeechToText, build_speech_to_text
 
@@ -22,7 +25,10 @@ logger = logging.getLogger("orbit")
 
 
 def create_app(
-    settings: Settings | None = None, llm: LLMProvider | None = None, stt: SpeechToText | None = None
+    settings: Settings | None = None,
+    llm: LLMProvider | None = None,
+    stt: SpeechToText | None = None,
+    embedder: Embedder | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -52,6 +58,7 @@ def create_app(
     app.state.sessionmaker = create_sessionmaker(engine)
     app.state.llm = llm or build_llm_provider(settings)
     app.state.stt = stt or build_speech_to_text(settings)
+    app.state.embedder = embedder or build_embedder(settings)
 
     app.add_middleware(
         CORSMiddleware,
@@ -62,6 +69,14 @@ def create_app(
         expose_headers=["X-Request-ID"],
     )
     app.add_middleware(RequestIDMiddleware)
+    app.add_middleware(SecurityHeadersMiddleware, production=settings.is_production)
     register_exception_handlers(app)
     app.include_router(api_router, prefix="/api/v1")
+
+    if settings.web_dist_dir:
+        dist = Path(settings.web_dist_dir)
+        if (dist / "index.html").is_file():
+            mount_web_dashboard(app, dist)  # registered last: API routes win
+        else:
+            logger.warning("ORBIT_WEB_DIST_DIR=%s has no index.html; web dashboard not served.", dist)
     return app

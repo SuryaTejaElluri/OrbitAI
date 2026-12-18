@@ -14,8 +14,11 @@ from app.core.config import Settings
 from app.core.errors import AppError, not_found
 from app.core.security import utcnow
 from app.llm import ChatTurn, LLMError, LLMNotConfiguredError, LLMProvider
-from app.models import Conversation, Message, User
+from app.embeddings import Embedder
+from app.models import Conversation, Memory, Message, User
 from app.schemas.chat import ChatResponse, MessageOut
+from app.schemas.memory import MemoryOut
+from app.services import memory_policy, memory_service
 from app.services.conversation_service import get_owned
 
 logger = logging.getLogger("orbit.chat")
@@ -24,12 +27,15 @@ TITLE_LENGTH = 60
 
 BASE_SYSTEM_PROMPT = """You are OrbitAI, a personal AI operating system for {name}.
 You are a calm, capable assistant that helps with planning, tasks, knowledge and everyday life.
+Today is {today} (UTC).
 
 Honesty rules:
-- Long-term memory, tasks, reminders and device control are not active yet. You only know what is in
-  this conversation. If asked to remember something for later, say you have noted it in this
-  conversation and that long-term memory is coming soon. Never claim to have saved, scheduled or
-  done anything outside this conversation.
+- You have a long-term memory of things the user explicitly asked you to remember. The relevant ones
+  are listed below with the date they were saved. Use them naturally when they help. Never claim to
+  remember anything that isn't listed or in this conversation.
+- Timed reminders, tasks and device control are not active yet. If asked to remind the user at a time,
+  say it's saved as a memory and that timed reminders are coming soon. Never claim to have scheduled
+  anything.
 - Do not invent facts about the user.
 """
 
@@ -39,10 +45,24 @@ Answer in one to three short, natural sentences. No markdown, lists, emojis or U
 TEXT_STYLE = "Format replies with concise Markdown when it helps readability."
 
 
-def build_system_prompt(user: User, channel: str) -> str:
+def build_system_prompt(
+    user: User, channel: str, *, memories: list[Memory] | None = None, saved: list[Memory] | None = None
+) -> str:
     name = user.display_name or "the user"
     style = VOICE_STYLE if channel == "voice" else TEXT_STYLE
-    return BASE_SYSTEM_PROMPT.format(name=name) + "\n" + style
+    parts = [BASE_SYSTEM_PROMPT.format(name=name, today=utcnow().strftime("%A %d %B %Y"))]
+    saved_ids = {m.id for m in saved or []}
+    remembered = [m for m in memories or [] if m.id not in saved_ids]
+    if remembered:
+        lines = "\n".join(f"- (saved {m.created_at:%d %b %Y}) {m.content}" for m in remembered)
+        parts.append(f"What you remember about the user:\n{lines}")
+    else:
+        parts.append("You don't have any saved memories about the user yet.")
+    if saved:
+        lines = "\n".join(f"- {m.content}" for m in saved)
+        parts.append(f"You just saved these new memories because the user asked. Confirm briefly what you saved:\n{lines}")
+    parts.append(style)
+    return "\n\n".join(parts)
 
 
 def make_title(message: str) -> str:
@@ -59,6 +79,7 @@ async def send_message(
     message: str,
     conversation_id: uuid.UUID | None,
     channel: str,
+    embedder: Embedder | None = None,
 ) -> ChatResponse:
     conversation: Conversation | None = None
     history: list[ChatTurn] = []
@@ -77,12 +98,21 @@ async def send_message(
             )
             history = [ChatTurn(role=m.role, content=m.content) for m in reversed(rows.all())]
 
+    # Memory: save only on an explicit request, then recall what's relevant to this message.
+    saved: list[Memory] = []
+    recalled: list[Memory] = []
+    if embedder is not None:
+        if memory_policy.is_save_request(message):
+            for draft in await memory_policy.extract(llm, message, utcnow()):
+                saved.append(await memory_service.create(db, embedder, user.id, draft.content, kind=draft.kind))
+        recalled = await memory_service.recall(db, embedder, user.id, message)
+
     # End the read transaction so no database lock is held during the (slow) LLM call.
     await db.commit()
 
     try:
         reply = await llm.generate(
-            system_prompt=build_system_prompt(user, channel),
+            system_prompt=build_system_prompt(user, channel, memories=recalled, saved=saved),
             turns=[*history, ChatTurn(role="user", content=message)],
         )
     except LLMNotConfiguredError as exc:
@@ -126,4 +156,5 @@ async def send_message(
         conversation_id=conversation.id,
         user_message=MessageOut.model_validate(user_message),
         assistant_message=MessageOut.model_validate(assistant_message),
+        saved_memories=[MemoryOut.model_validate(m) for m in saved],
     )

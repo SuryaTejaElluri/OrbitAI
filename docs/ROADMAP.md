@@ -41,11 +41,13 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [ ] **Real-device test on your phone with OnePlus Buds 3** (earbud mic routing and the HeyMelody gesture can't be tested on an emulator)
 - [ ] Firebase Cloud Messaging push tokens: moved to Phase 4 with reminders (needs a Firebase project)
 
-## Phase 3 — Personal memory
-- [ ] PostgreSQL + pgvector, row-level security
-- [ ] Memory CRUD + semantic search, embeddings (OpenAI `text-embedding-3-small`, 768-dim)
-- [ ] Explicit "remember" handling + memory suggestions with confirmation
-- [ ] Memory retrieval injected into chat (RAG)
+## Phase 3 — Personal memory (in progress)
+- [x] PostgreSQL + pgvector (Neon, HNSW cosine index; migration 0004); SQLite fallback for local tests
+- [x] Memory CRUD + semantic search (`/memories`), embeddings (OpenAI `text-embedding-3-small`, 768-dim)
+- [x] Explicit "remember" handling: saves only on instructions to OrbitAI (never on questions or statements), resolves relative dates, no duplicates
+- [x] Memory recall injected into every chat and voice reply (relevant + recent + pinned); verified live
+- [ ] Memory suggestions with confirmation
+- [ ] Row-level security as a second safeguard
 - [ ] Document upload → chunk → embed → search
 - [ ] Settings & privacy: retention, export, delete account
 - [ ] Memory / Documents screens (Android + web)

@@ -30,6 +30,9 @@ Copy `backend/.env.example` to `backend/.env`. **Never commit `.env`.** No key i
 | `OPENAI_API_KEY` | **yes** for real AI (OpenAI) | — | From platform.openai.com → API keys |
 | `ORBIT_OPENAI_MODEL` | no | `gpt-5.4-mini` | Chat model (list your account's models to switch; older models get retired) |
 | `ORBIT_OPENAI_REASONING_EFFORT` | no | `low` | Lower = faster replies. Empty for models without reasoning settings. |
+| `ORBIT_EMBEDDING_PROVIDER` | no | `openai` | Memory embeddings: `openai` or `fake` (offline hashing) |
+| `ORBIT_OPENAI_EMBEDDING_MODEL` | no | `text-embedding-3-small` | Requested at 768 dimensions |
+| `ORBIT_WEB_DIST_DIR` | no | — | Built web dashboard folder to serve at `/` (set in the Docker image) |
 | `ORBIT_STT_PROVIDER` | no | `openai` | Speech-to-text for voice: `openai` or `fake` |
 | `ORBIT_OPENAI_TRANSCRIBE_MODEL` | no | `gpt-4o-mini-transcribe` | Transcription model |
 | `ORBIT_VOICE_MAX_BYTES` | no | `10485760` | Largest accepted voice upload (10 MB) |

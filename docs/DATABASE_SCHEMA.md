@@ -55,9 +55,9 @@ Isolation: every service query filters on `user_id` taken from the authenticated
 
 ## Memory & RAG 🔜 P3
 
-### memories
-`id, user_id, content text, kind (fact|preference|goal|event|note), importance smallint 1–5, source (explicit|suggested_accepted|imported), source_message_id null, pinned bool, embedding vector(768), expires_at null, created_at, updated_at`
-Index: HNSW on `embedding vector_cosine_ops`, plus `(user_id, kind)`.
+### memories ✅ (migration 0004)
+`id, user_id, content text, kind (fact|preference|goal|event|note), importance smallint 1–5, source (explicit|manual), pinned bool, embedding vector(768) null, source_message_id null, created_at, updated_at`
+Indexes: HNSW on `embedding vector_cosine_ops` (PostgreSQL), `(user_id, created_at)`.
 
 ### memory_suggestions
 `id, user_id, content, kind, reason, source_message_id, status (pending|accepted|rejected), created_at`

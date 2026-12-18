@@ -1,0 +1,15 @@
+# Keep secrets, local state and other apps out of the image / upload.
+**/.env
+**/*.env
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/*.db
+**/node_modules
+web/dist
+android
+tools
+docs
+.git
+.claude
+*.md
