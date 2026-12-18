@@ -3,6 +3,14 @@ package com.orbitai.app
 import android.content.Context
 import com.orbitai.app.data.AuthRepository
 import com.orbitai.app.data.ChatRepository
+import com.orbitai.app.data.DeviceRegistrar
+import com.orbitai.app.data.VoiceRepository
+import com.orbitai.app.voice.AudioRouter
+import com.orbitai.app.voice.MicCapture
+import com.orbitai.app.voice.SpeechCapture
+import com.orbitai.app.voice.Speaker
+import com.orbitai.app.voice.TtsSpeaker
+import com.orbitai.app.voice.VoicePrefs
 import com.orbitai.app.data.api.OrbitApi
 import com.orbitai.app.data.api.OrbitJson
 import com.orbitai.app.data.auth.AuthInterceptor
@@ -59,4 +67,15 @@ class AppContainer(context: Context) {
 
   val authRepository = AuthRepository(api, tokenStore)
   val chatRepository = ChatRepository(api)
+  val voiceRepository = VoiceRepository(api)
+  val deviceRegistrar = DeviceRegistrar(context.applicationContext, api)
+
+  // Voice: Android's audio routing + on-device text-to-speech.
+  val audioRouter = AudioRouter(context.applicationContext)
+  val speaker: Speaker by lazy { TtsSpeaker(context.applicationContext) }
+  val voicePrefs = VoicePrefs(context.applicationContext)
+
+  fun newCapture(): SpeechCapture = MicCapture(appContext, audioRouter)
+
+  private val appContext = context.applicationContext
 }

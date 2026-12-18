@@ -40,6 +40,16 @@ import com.orbitai.app.ui.components.OrbitCard
 import com.orbitai.app.ui.components.SectionLabel
 import com.orbitai.app.ui.theme.Spacing
 import kotlinx.coroutines.launch
+import android.Manifest
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.selection.toggleable
+import androidx.compose.material3.Switch
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.Role
+import com.orbitai.app.voice.TalkNotification
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -66,6 +76,7 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
         Field("Backend", container.apiBaseUrl)
         Field("App version", BuildConfig.VERSION_NAME + if (BuildConfig.DEBUG) " (debug)" else "")
       }
+      VoiceSettings(container)
       OrbitCard {
         SectionLabel("Privacy")
         Text(
@@ -101,6 +112,62 @@ fun SettingsScreen(container: AppContainer, onBack: () -> Unit) {
       },
       dismissButton = { TextButton(onClick = { confirmSignOut = false }) { Text("Cancel") } },
     )
+  }
+}
+
+@Composable
+private fun VoiceSettings(container: AppContainer) {
+  val context = LocalContext.current
+  val prefs = container.voicePrefs
+  var lockScreen by remember { mutableStateOf(prefs.allowOnLockScreen) }
+  var talkNotification by remember { mutableStateOf(prefs.talkNotification && TalkNotification.canPost(context)) }
+  val notificationPermission =
+    rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()) { granted ->
+      talkNotification = granted
+      prefs.talkNotification = granted
+      TalkNotification.sync(context, granted)
+    }
+
+  OrbitCard {
+    SectionLabel("Voice")
+    SwitchRow(
+      title = "Answer on the lock screen",
+      detail = "Talk through your earbuds with the phone locked. Off: unlock first.",
+      checked = lockScreen,
+    ) {
+      lockScreen = it
+      prefs.allowOnLockScreen = it
+    }
+    SwitchRow(
+      title = "Talk notification",
+      detail = "A quiet notification with a Talk button, always one tap away.",
+      checked = talkNotification,
+    ) { enabled ->
+      if (enabled && !TalkNotification.canPost(context) && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+        notificationPermission.launch(Manifest.permission.POST_NOTIFICATIONS)
+      } else {
+        talkNotification = enabled
+        prefs.talkNotification = enabled
+        TalkNotification.sync(context, enabled)
+      }
+    }
+  }
+}
+
+@Composable
+private fun SwitchRow(title: String, detail: String, checked: Boolean, onChange: (Boolean) -> Unit) {
+  Row(
+    Modifier
+      .fillMaxWidth()
+      .toggleable(value = checked, role = Role.Switch, onValueChange = onChange)
+      .padding(vertical = Spacing.sm),
+    verticalAlignment = Alignment.CenterVertically,
+  ) {
+    Column(Modifier.weight(1f).padding(end = Spacing.md)) {
+      Text(title, style = MaterialTheme.typography.titleSmall, color = MaterialTheme.colorScheme.onSurface)
+      Text(detail, style = MaterialTheme.typography.bodySmall, color = MaterialTheme.colorScheme.onSurfaceVariant)
+    }
+    Switch(checked = checked, onCheckedChange = null)
   }
 }
 

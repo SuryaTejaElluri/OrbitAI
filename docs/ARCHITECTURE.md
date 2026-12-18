@@ -37,7 +37,7 @@
 | D2 | **No custom Bluetooth code.** Earbuds are used purely through Android/OS audio routing. | Standard, reliable, works with any headset. |
 | D3 | **Android registers as the default digital assistant** (`VoiceInteractionService`), plus a notification "Talk" action and a Quick Settings tile. | The Buds 3 "voice assistant" gesture then opens OrbitAI with the app closed or the phone locked. |
 | D4 | **Push-to-talk only in v1.** No wake word, no continuous listening. | Spec requirement; privacy and battery. |
-| D5 | **Speech-to-text (STT) and text-to-speech (TTS) on the device first** (Android `SpeechRecognizer` / `TextToSpeech`), with server-side STT from the LLM provider as a fallback. | Low latency and free. Only text reaches the backend. |
+| D5 | **The app records the audio itself; the backend transcribes it (OpenAI `gpt-4o-mini-transcribe`); replies are spoken by the device's own `TextToSpeech`.** *(Changed in Phase 2 from on-device recognition.)* | The app explicitly routes the mic to the earbuds; Android's built-in recognizer often picks the phone mic with Bluetooth headsets. Also works on phones without Google speech services, gives the same quality everywhere, and can be tested. One round trip: `POST /voice/turn`. |
 | D6 | **The backend is the single brain.** Clients hold no secrets and no AI logic. | AI keys never leave the server. Every device shares one context. |
 | D7 | **LLM provider abstraction** (`LLMProvider` protocol). **OpenAI is the default** (Responses API, `store=false`). Gemini remains available. | Switch providers with one setting. Others can be added without touching services. |
 | D8 | **Modular monolith** (one FastAPI process, separate service modules) rather than microservices. | Simpler to run and deploy. Modules can be split out later if needed. |
@@ -51,14 +51,20 @@
 
 ## 3. Voice flow (Android + earbuds)
 
-1. The user long-presses a Buds 3 → Android fires the assistant intent → the OrbitAI voice session opens (works over the lock screen).
-2. A chime plays → `SpeechRecognizer` listens using the Bluetooth headset mic (routing handled by Android).
-3. The transcript goes to `POST /api/v1/chat` with `channel: "voice"`.
-4. The backend runs agents → tools → memory → reply text (short, for speech).
-5. The app speaks the reply with `TextToSpeech` → Android routes it to the earbuds.
-6. The session closes. A foreground service runs only while a voice turn is active.
+1. The user long-presses a Buds 3 (set to "Voice assistant" in HeyMelody) → Android starts the default
+   assistant → OrbitAI's `VoiceActivity` opens, over the lock screen if allowed. The same screen also
+   opens from the assist key, a headset `VOICE_COMMAND`, the Quick Settings tile, the Talk
+   notification and the app shortcut.
+2. `AudioRouter` points the mic at the earbuds (`setCommunicationDevice`, or SCO on Android 10–11) and
+   pauses music. `MicCapture` records 16 kHz PCM and stops automatically ~1.2 s after you stop speaking.
+   In the app you can also press and hold to talk.
+3. The WAV goes to `POST /api/v1/voice/turn` → transcription → chat with `channel: "voice"` (short, speakable reply).
+4. The mic route is released, so the reply plays over high-quality media audio. `TextToSpeech` speaks it
+   in the earbuds.
+5. The overlay closes a few seconds later. The microphone is only used while the screen is visible:
+   there's no background listening and no foreground service.
 
-Reminders: scheduler → FCM high-priority push → app wakes → TTS in the earbuds + notification.
+Reminders (Phase 4): scheduler → FCM high-priority push → app wakes → TTS in the earbuds + notification.
 
 ## 4. Backend layering
 

@@ -30,6 +30,9 @@ Copy `backend/.env.example` to `backend/.env`. **Never commit `.env`.** No key i
 | `OPENAI_API_KEY` | **yes** for real AI (OpenAI) | — | From platform.openai.com → API keys |
 | `ORBIT_OPENAI_MODEL` | no | `gpt-5.4-mini` | Chat model (list your account's models to switch; older models get retired) |
 | `ORBIT_OPENAI_REASONING_EFFORT` | no | `low` | Lower = faster replies. Empty for models without reasoning settings. |
+| `ORBIT_STT_PROVIDER` | no | `openai` | Speech-to-text for voice: `openai` or `fake` |
+| `ORBIT_OPENAI_TRANSCRIBE_MODEL` | no | `gpt-4o-mini-transcribe` | Transcription model |
+| `ORBIT_VOICE_MAX_BYTES` | no | `10485760` | Largest accepted voice upload (10 MB) |
 | `GEMINI_API_KEY` | only if provider is `gemini` | — | From Google AI Studio |
 | `ORBIT_GEMINI_MODEL` | no | `gemini-flash-latest` | Chat model (Google's alias for its current Flash model; pin a specific version for production) |
 | `ORBIT_LLM_TIMEOUT_SECONDS` | no | `30` | Max time per LLM call |

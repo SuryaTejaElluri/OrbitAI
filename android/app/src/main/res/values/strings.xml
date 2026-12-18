@@ -1,3 +1,8 @@
 <resources>
     <string name="app_name">OrbitAI</string>
+    <string name="talk">Talk</string>
+    <string name="talk_to_orbit">Talk to OrbitAI</string>
+    <string name="talk_notification_text">Tap to ask something hands-free</string>
+    <string name="talk_channel_name">Talk shortcut</string>
+    <string name="talk_channel_description">A quiet, always-available button to start talking to OrbitAI.</string>
 </resources>

@@ -71,6 +71,11 @@ class Settings(BaseSettings):
     # Sent only when set; leave empty for models without reasoning controls.
     openai_reasoning_effort: str | None = "low"
 
+    # Speech-to-text for voice turns (uses OPENAI_API_KEY).
+    stt_provider: Literal["openai", "fake"] = "openai"
+    openai_transcribe_model: str = "gpt-4o-mini-transcribe"
+    voice_max_bytes: int = Field(default=10 * 1024 * 1024, ge=1024, le=25 * 1024 * 1024)
+
     gemini_api_key: SecretStr | None = Field(
         default=None,
         validation_alias=AliasChoices("GEMINI_API_KEY", "ORBIT_GEMINI_API_KEY", "gemini_api_key"),

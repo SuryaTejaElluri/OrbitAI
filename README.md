@@ -24,7 +24,16 @@ Bluetooth earbuds are used through the operating system's standard audio routing
 - [Environment & dependencies](docs/ENVIRONMENT.md)
 
 ## Current status
-Phase 1 is done and tested: backend (1A), Android app (1B) and web dashboard (1C), with sign-in, encrypted sessions, AI chat with history, Neon Postgres and OpenAI. Next: Phase 2, voice through the earbuds, plus testing on a real phone. See the [roadmap](docs/ROADMAP.md).
+Phases 1 and 2 are done and tested on the emulator: backend, Android app and web dashboard, plus voice. Talk through your earbuds with push-to-talk or the earbud gesture, even with the phone locked. Next: testing on a real phone with OnePlus Buds 3, then Phase 3 (personal memory). See the [roadmap](docs/ROADMAP.md).
+
+### Using voice with your earbuds
+1. Install the app, sign in, and open the **Voice** tab once to allow the microphone.
+2. Make OrbitAI your digital assistant: **Voice tab → Choose digital assistant** (Android Settings → Default apps → Digital assistant app).
+3. In the **HeyMelody** app, set the Buds 3 press-and-hold action to **Voice assistant**.
+4. Press and hold an earbud and speak. OrbitAI answers in your ears, even with the phone locked. You can turn this off under Settings → Answer on the lock screen.
+
+Other ways to start talking: the **Talk to OrbitAI** Quick Settings tile, the Talk notification (Settings), or long-pressing the app icon.
+If Android asks which app should handle voice commands, choose OrbitAI → **Always**.
 
 ## Running the backend (development)
 

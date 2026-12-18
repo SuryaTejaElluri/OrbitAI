@@ -107,17 +107,23 @@ Message length: 1–8000 characters. In Phase 4 the response gains `agent_run_id
 ## Documents (RAG) 🔜 Phase 3
 `POST /documents` (multipart upload, ≤ 20 MB, pdf/txt/md/docx) · `GET /documents` · `DELETE /documents/{id}` · `POST /documents/search {query}`
 
-## Voice 🔜 Phase 2
-`POST /voice/transcribe` (multipart audio, server-side STT fallback) → `{text}`.
-The main voice path uses `/chat` with `channel: "voice"`.
+## Voice ✅ (Phase 2)
+Multipart form field `audio`: WAV, M4A, MP3, WebM, OGG or FLAC, up to 10 MB.
 
-## Devices & sync 🔜 Phase 2/5
+| Method | Path | Body | Response |
+|---|---|---|---|
+| POST | `/voice/turn` | `audio`, optional `conversation_id` | `200 {transcript, conversation_id, user_message, assistant_message}`: transcribe, then answer in the short spoken style |
+| POST | `/voice/transcribe` | `audio` | `200 {text}` |
+
+Errors: `415 unsupported_audio`, `413 audio_too_large`, `422 no_speech`, `502 stt_unavailable`, `503 stt_not_configured`.
+
+## Devices ✅ (Phase 2) & sync 🔜 Phase 5
 | Method | Path | Notes |
 |---|---|---|
-| POST | `/devices` | `{name, platform: android|web|windows|wear, push_token?}` |
-| GET | `/devices` | connection status, last_seen |
-| DELETE | `/devices/{id}` | revokes the device's refresh tokens |
-| WS | `/ws?token=` | server → client events: `memory.*`, `task.*`, `notification`, `approval.requested` |
+| POST | `/devices` | `{installation_id, name, platform: android|web|windows|wear, app_version?, push_token?}`. Idempotent per installation. Returns `{id, name, platform, app_version, has_push, last_seen_at, created_at}`; the push token is never echoed. |
+| GET | `/devices` | the user's devices, most recently seen first |
+| DELETE | `/devices/{id}` | `204` |
+| WS | `/ws?token=` | 🔜 server → client events: `memory.*`, `task.*`, `notification`, `approval.requested` |
 
 ## Agents, approvals & audit 🔜 Phase 4
 `GET /agent-runs` · `GET /agent-runs/{id}` (steps, tools used) ·

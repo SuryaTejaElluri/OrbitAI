@@ -30,14 +30,16 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [x] Dashboard, chat with Markdown and history panel, delete with confirmation, settings and sign-out
 - [ ] Serve the built dashboard from the backend (same origin) when deploying
 
-## Phase 2 — Voice assistant
-- [ ] Earbud-mic test build: record and play back through OnePlus Buds 3
-- [ ] Push-to-talk UI, on-device `SpeechRecognizer`, `TextToSpeech` replies
-- [ ] `VoiceInteractionService` (default assistant) → earbud gesture opens OrbitAI when closed or locked
-- [ ] Notification "Talk" action + Quick Settings tile
-- [ ] `/voice/transcribe` server-side STT fallback; `channel: voice` short replies
-- [ ] Device registration + FCM push tokens
-- [ ] Real-device test on the phone + Buds 3
+## Phase 2 — Voice assistant ✅ built and verified on the emulator; real earbud test pending
+- [x] Backend `POST /voice/turn` + `/voice/transcribe` (OpenAI transcription), spoken-style replies; verified live with real speech
+- [x] Android recording with Bluetooth earbud mic routing, automatic end-of-speech detection, audio focus, `TextToSpeech` replies on the assistant audio stream
+- [x] Voice tab: tap to talk hands-free, or press and hold; shows the input device, what was heard and the reply
+- [x] Default digital assistant (`VoiceInteractionService`): assist key / earbud gesture opens OrbitAI, including over the lock screen (verified)
+- [x] Headset `VOICE_COMMAND`, Quick Settings tile, Talk notification, app shortcut (all verified)
+- [x] Settings: answer on the lock screen (on by default), Talk notification
+- [x] Device registration (`/devices`, migration 0003); the app registers after sign-in
+- [ ] **Real-device test on your phone with OnePlus Buds 3** (earbud mic routing and the HeyMelody gesture can't be tested on an emulator)
+- [ ] Firebase Cloud Messaging push tokens: moved to Phase 4 with reminders (needs a Firebase project)
 
 ## Phase 3 — Personal memory
 - [ ] PostgreSQL + pgvector, row-level security

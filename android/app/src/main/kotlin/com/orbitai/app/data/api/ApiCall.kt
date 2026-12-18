@@ -19,6 +19,9 @@ sealed class OrbitError(override val message: String) : Exception(message) {
 val OrbitJson = Json {
   ignoreUnknownKeys = true
   explicitNulls = false
+  // Send fields even when they equal their Kotlin default (e.g. platform = "android"); the server
+  // requires them. Nulls are still left out (explicitNulls = false).
+  encodeDefaults = true
 }
 
 /** Runs an API call and converts transport/HTTP failures into [OrbitError]. */

@@ -16,11 +16,14 @@ from app.core.errors import register_exception_handlers
 from app.core.request_id import RequestIDMiddleware
 from app.db.session import create_engine, create_sessionmaker
 from app.llm import LLMProvider, build_llm_provider
+from app.speech import SpeechToText, build_speech_to_text
 
 logger = logging.getLogger("orbit")
 
 
-def create_app(settings: Settings | None = None, llm: LLMProvider | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None, llm: LLMProvider | None = None, stt: SpeechToText | None = None
+) -> FastAPI:
     settings = settings or get_settings()
     logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
 
@@ -48,6 +51,7 @@ def create_app(settings: Settings | None = None, llm: LLMProvider | None = None)
     app.state.engine = engine
     app.state.sessionmaker = create_sessionmaker(engine)
     app.state.llm = llm or build_llm_provider(settings)
+    app.state.stt = stt or build_speech_to_text(settings)
 
     app.add_middleware(
         CORSMiddleware,

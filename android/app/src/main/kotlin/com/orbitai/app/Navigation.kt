@@ -44,6 +44,8 @@ import com.orbitai.app.ui.dashboard.DashboardScreen
 import com.orbitai.app.ui.more.ComingSoonScreen
 import com.orbitai.app.ui.more.MoreScreen
 import com.orbitai.app.ui.settings.SettingsScreen
+import com.orbitai.app.voice.VoiceScreen
+import androidx.compose.runtime.LaunchedEffect
 
 /** Signed out -> sign-in screen; signed in -> the OrbitAI shell. Switches automatically when the session changes. */
 @Composable
@@ -88,6 +90,9 @@ fun AppShell(container: AppContainer) {
   val backStack = rememberNavBackStack(Dashboard)
   val selected = tabOf(backStack.lastOrNull())
   val openChat: (String?) -> Unit = { id -> backStack.goTo(Assistant(id, System.nanoTime())) }
+
+  // Let the backend know about this phone (shown under Connected Devices; push token in Phase 4).
+  LaunchedEffect(Unit) { container.deviceRegistrar.register() }
 
   Scaffold(
     containerColor = MaterialTheme.colorScheme.background,
@@ -139,15 +144,7 @@ fun AppShell(container: AppContainer) {
           entry<Conversations> {
             ConversationsScreen(container = container, onBack = { backStack.removeLastOrNull() }, onOpen = { id -> openChat(id) })
           }
-          entry<Voice> {
-            ComingSoonScreen(
-              title = "Voice Assistant",
-              icon = Icons.Outlined.Mic,
-              phase = "Phase 2",
-              summary = "Hold to talk through your earbuds, even with OrbitAI closed or your phone locked.",
-              points = listOf("Push-to-talk with OnePlus Buds 3", "Spoken replies in your ears", "Earbud gesture wakes OrbitAI as your assistant", "Reminders read aloud"),
-            )
-          }
+          entry<Voice> { VoiceScreen(container) }
           entry<Memory> {
             ComingSoonScreen(
               title = "Personal Memory",

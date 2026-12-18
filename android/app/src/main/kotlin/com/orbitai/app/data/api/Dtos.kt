@@ -85,6 +85,32 @@ data class ConversationDetailDto(
 
 @Serializable data class HealthDto(val status: String, val version: String)
 
+@Serializable
+data class VoiceTurnDto(
+  val transcript: String,
+  @SerialName("conversation_id") val conversationId: String,
+  @SerialName("user_message") val userMessage: MessageDto,
+  @SerialName("assistant_message") val assistantMessage: MessageDto,
+)
+
+@Serializable
+data class DeviceRequest(
+  @SerialName("installation_id") val installationId: String,
+  val name: String,
+  val platform: String = "android",
+  @SerialName("app_version") val appVersion: String? = null,
+)
+
+@Serializable
+data class DeviceDto(
+  val id: String,
+  val name: String,
+  val platform: String,
+  @SerialName("app_version") val appVersion: String? = null,
+  @SerialName("has_push") val hasPush: Boolean = false,
+  @SerialName("last_seen_at") val lastSeenAt: String,
+)
+
 @Serializable data class ErrorEnvelope(val error: ErrorBody)
 
 @Serializable

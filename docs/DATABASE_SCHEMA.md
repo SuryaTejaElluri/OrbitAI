@@ -30,8 +30,8 @@ Isolation: every service query filters on `user_id` taken from the authenticated
 | revoke_reason | varchar(16) null | `rotated`, `logout` or `reuse` (migration 0002) |
 | created_at | timestamptz | |
 
-### devices 🔜 P2
-`id, user_id, name, platform (android|web|windows|wear), push_token (encrypted), last_seen_at, created_at`
+### devices ✅ P2 (migration 0003)
+`id, user_id, installation_id (unique per user), name, platform (android|web|windows|wear), app_version, push_token (FCM, set in Phase 4), last_seen_at, created_at`
 
 ### user_settings 🔜 P3
 `user_id PK/FK, memory_auto_suggest bool, conversation_retention_days int null, voice_reply_style, timezone, updated_at`

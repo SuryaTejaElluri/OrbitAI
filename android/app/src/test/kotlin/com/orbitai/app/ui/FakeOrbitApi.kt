@@ -55,6 +55,16 @@ class FakeOrbitApi : OrbitApi {
 
   override suspend fun deleteConversation(id: String): Response<Unit> = Response.success(Unit)
 
+  override suspend fun voiceTurn(audio: okhttp3.MultipartBody.Part, conversationId: okhttp3.RequestBody?): com.orbitai.app.data.api.VoiceTurnDto =
+    throw UnsupportedOperationException("not scripted")
+
+  val registeredDevices = mutableListOf<com.orbitai.app.data.api.DeviceRequest>()
+
+  override suspend fun registerDevice(body: com.orbitai.app.data.api.DeviceRequest): com.orbitai.app.data.api.DeviceDto {
+    registeredDevices += body
+    return com.orbitai.app.data.api.DeviceDto("d1", body.name, body.platform, body.appVersion, false, "2026-12-18T10:00:00Z")
+  }
+
   companion object {
     fun offline() = IOException("no route to host")
   }

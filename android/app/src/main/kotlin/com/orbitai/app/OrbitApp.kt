@@ -2,6 +2,7 @@ package com.orbitai.app
 
 import android.app.Application
 import android.content.Context
+import com.orbitai.app.voice.TalkNotification
 
 class OrbitApp : Application() {
   lateinit var container: AppContainer
@@ -10,6 +11,7 @@ class OrbitApp : Application() {
   override fun onCreate() {
     super.onCreate()
     container = AppContainer(this)
+    TalkNotification.sync(this, container.voicePrefs.talkNotification)
   }
 }
 

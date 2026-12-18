@@ -12,6 +12,7 @@ from app.core.config import Settings
 from app.db.base import Base
 from app.llm.fake import FakeProvider
 from app.main import create_app
+from app.speech import FakeSpeechToText
 
 PASSWORD = "correct-horse-battery"
 
@@ -39,8 +40,13 @@ def llm() -> FakeProvider:
 
 
 @pytest.fixture
-async def app(settings: Settings, llm: FakeProvider) -> AsyncIterator[FastAPI]:
-    application = create_app(settings, llm=llm)
+def stt() -> FakeSpeechToText:
+    return FakeSpeechToText()
+
+
+@pytest.fixture
+async def app(settings: Settings, llm: FakeProvider, stt: FakeSpeechToText) -> AsyncIterator[FastAPI]:
+    application = create_app(settings, llm=llm, stt=stt)
     async with application.state.engine.begin() as conn:
         await conn.run_sync(Base.metadata.drop_all)
         await conn.run_sync(Base.metadata.create_all)

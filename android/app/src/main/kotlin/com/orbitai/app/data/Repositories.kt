@@ -1,6 +1,15 @@
 package com.orbitai.app.data
 
+import android.content.Context
 import android.os.Build
+import androidx.core.content.edit
+import com.orbitai.app.BuildConfig
+import com.orbitai.app.data.api.DeviceRequest
+import com.orbitai.app.data.api.VoiceTurnDto
+import java.util.UUID
+import okhttp3.MediaType.Companion.toMediaType
+import okhttp3.MultipartBody
+import okhttp3.RequestBody.Companion.toRequestBody
 import com.orbitai.app.data.api.ChatRequest
 import com.orbitai.app.data.api.ChatResponse
 import com.orbitai.app.data.api.ConversationDetailDto
@@ -39,6 +48,33 @@ class AuthRepository(private val api: OrbitApi, private val store: TokenStore) {
   suspend fun me(): UserDto = apiCall { api.me() }
 
   suspend fun health(): HealthDto = apiCall { api.health() }
+}
+
+class VoiceRepository(private val api: OrbitApi) {
+  /** Upload one spoken request; the server transcribes it and answers in the short spoken style. */
+  suspend fun turn(wav: ByteArray, conversationId: String?): VoiceTurnDto {
+    val audio = MultipartBody.Part.createFormData("audio", "speech.wav", wav.toRequestBody("audio/wav".toMediaType()))
+    val conversation = conversationId?.toRequestBody("text/plain".toMediaType())
+    return apiCall { api.voiceTurn(audio, conversation) }
+  }
+}
+
+/** Registers this installation with the backend after sign-in (idempotent, best effort). */
+class DeviceRegistrar(context: Context, private val api: OrbitApi) {
+  private val prefs = context.getSharedPreferences("orbit_device", Context.MODE_PRIVATE)
+
+  val installationId: String
+    get() = prefs.getString("installation_id", null) ?: UUID.randomUUID().toString().replace("-", "").also { prefs.edit { putString("installation_id", it) } }
+
+  suspend fun register() {
+    runCatching {
+      apiCall {
+        api.registerDevice(
+          DeviceRequest(installationId, "${Build.MANUFACTURER} ${Build.MODEL}".trim().take(100), "android", BuildConfig.VERSION_NAME)
+        )
+      }
+    }
+  }
 }
 
 class ChatRepository(private val api: OrbitApi) {

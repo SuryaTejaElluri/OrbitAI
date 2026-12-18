@@ -1,6 +1,10 @@
 package com.orbitai.app.data.api
 
+import okhttp3.MultipartBody
+import okhttp3.RequestBody
 import retrofit2.Response
+import retrofit2.http.Multipart
+import retrofit2.http.Part
 import retrofit2.http.Body
 import retrofit2.http.DELETE
 import retrofit2.http.GET
@@ -34,4 +38,10 @@ interface OrbitApi {
   @PATCH("conversations/{id}") suspend fun renameConversation(@Path("id") id: String, @Body body: RenameRequest): ConversationDto
 
   @DELETE("conversations/{id}") suspend fun deleteConversation(@Path("id") id: String): Response<Unit>
+
+  @Multipart
+  @POST("voice/turn")
+  suspend fun voiceTurn(@Part audio: MultipartBody.Part, @Part("conversation_id") conversationId: RequestBody?): VoiceTurnDto
+
+  @POST("devices") suspend fun registerDevice(@Body body: DeviceRequest): DeviceDto
 }
