@@ -81,6 +81,10 @@ interface OrbitApi {
   @POST("approvals/{id}/reject") suspend fun reject(@Path("id") id: String): ApprovalDto
 
   /** Natural voice: raw 24 kHz 16-bit mono PCM, streamed. */
+  @POST("phone-agent/step") suspend fun phoneStep(@Body body: PhoneStepRequest): PhoneStepDto
+
+  @Multipart @POST("voice/transcribe") suspend fun transcribe(@Part audio: MultipartBody.Part): TranscriptionDto
+
   @GET("devices") suspend fun devices(): List<DeviceDto>
 
   @DELETE("devices/{id}") suspend fun deleteDevice(@Path("id") id: String): Response<Unit>

@@ -18,4 +18,7 @@
     <string name="wake_heard_title">“Hey Orbit” heard</string>
     <string name="wake_heard_text">Tap to talk to OrbitAI</string>
     <string name="reminder_call">Call %1$s</string>
+    <string name="agent_accessibility_label">OrbitAI app actions</string>
+    <string name="agent_accessibility_summary">Lets OrbitAI send messages, play videos and do tasks in your apps when you ask.</string>
+    <string name="agent_accessibility_description">OrbitAI reads the screen and taps or types only while doing something you asked for, such as sending a WhatsApp message or playing a YouTube video. It asks before anything that sends, posts, pays or deletes, never operates payment, banking or password apps, never reads password fields, and shows a Stop button while it works. Screen content is used only for the current task and is not stored.</string>
 </resources>

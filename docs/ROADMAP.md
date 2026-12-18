@@ -77,5 +77,13 @@ Each phase ends with working, tested software. Nothing is marked done until it i
 - [x] Windows tray companion (`companion/`): reminders as notifications, approved apps only ("open Notepad on my laptop"), session in Credential Manager
 - [x] Hosted deployment (Railway container, Neon Postgres, HTTPS)
 
-## Phase 6 — Smartwatch
+## Phase 6 — OrbitAI acts in your apps ✅ (verified on the emulator with live AI: SMS sent after "Send", YouTube search-and-play, "start the stopwatch" in Clock via the general agent)
+- [x] Quick skills: WhatsApp and SMS messages (contact found on the phone, read back, sent only after "yes"), YouTube search-and-play, Spotify / YouTube Music, Google Maps directions, alarms, timers, flashlight, Do Not Disturb
+- [x] General phone agent ("do X in any app"): accessibility service reads the screen, the server picks one action per step (`POST /phone-agent/step`, strict JSON), every step audited in Agent Activity
+- [x] Safety: confirm before send/post/pay/buy/delete (enforced on the server and the phone), payment/banking/password apps blocked, password fields never read or typed, on-screen text treated as data, floating Stop button, step limit
+- [x] Home pages and capability lists show what's live
+- [ ] Real-phone test with WhatsApp, YouTube and Instagram
+- Not planned: scheduled messages (Android doesn't let apps act behind a locked screen; servers can't send from personal WhatsApp/Instagram)
+
+## Phase 7 — Smartwatch
 - [ ] Wear OS app: reminders, notifications, quick voice, daily tasks, short replies

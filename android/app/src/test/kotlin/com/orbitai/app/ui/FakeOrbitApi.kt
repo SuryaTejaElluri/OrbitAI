@@ -61,6 +61,12 @@ class FakeOrbitApi : OrbitApi {
   override suspend fun speak(body: com.orbitai.app.data.api.SpeakRequest): okhttp3.ResponseBody =
     throw UnsupportedOperationException("not scripted")
 
+  override suspend fun phoneStep(body: com.orbitai.app.data.api.PhoneStepRequest): com.orbitai.app.data.api.PhoneStepDto =
+    throw UnsupportedOperationException("not scripted")
+
+  override suspend fun transcribe(audio: okhttp3.MultipartBody.Part): com.orbitai.app.data.api.TranscriptionDto =
+    com.orbitai.app.data.api.TranscriptionDto("yes")
+
   override suspend fun devices(): List<com.orbitai.app.data.api.DeviceDto> = emptyList()
 
   override suspend fun deleteDevice(id: String): retrofit2.Response<Unit> = retrofit2.Response.success(Unit)

@@ -76,6 +76,7 @@ _TOPICS: list[tuple[str, list[str]]] = [
     ("/conversations", ["conversations"]),
     ("/devices", ["devices"]),
     ("/approvals", ["approvals", "tasks", "memories", "activity"]),
+    ("/phone-agent", ["activity"]),
     # A chat or voice turn can create tasks, memories, approvals and agent activity.
     ("/chat", ["conversations", "tasks", "memories", "approvals", "activity"]),
     ("/voice/turn", ["conversations", "tasks", "memories", "approvals", "activity"]),

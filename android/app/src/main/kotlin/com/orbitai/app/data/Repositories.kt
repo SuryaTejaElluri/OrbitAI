@@ -57,6 +57,10 @@ class VoiceRepository(private val api: OrbitApi) {
     val conversation = conversationId?.toRequestBody("text/plain".toMediaType())
     return apiCall { api.voiceTurn(audio, conversation) }
   }
+
+  /** Just the words (e.g. a spoken "yes" to a confirmation). */
+  suspend fun transcribe(wav: ByteArray): String =
+    apiCall { api.transcribe(MultipartBody.Part.createFormData("audio", "speech.wav", wav.toRequestBody("audio/wav".toMediaType()))) }.text
 }
 
 /** Registers this installation with the backend after sign-in (idempotent, best effort). */

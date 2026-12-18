@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.provider.ContactsContract
 import androidx.core.content.ContextCompat
+import com.orbitai.app.appContainer
 import com.orbitai.app.data.api.DeviceActionDto
 import java.lang.ref.WeakReference
 import java.text.Normalizer
@@ -99,10 +100,17 @@ class DeviceActions(private val context: Context) {
       when (action.type) {
         "open_app" -> if (openApp(action.target, from) == null) note = "I couldn't find an app called \"${action.target}\" on this phone."
         "call" -> (from ?: context).startActivity(CallActivity.intent(context, action.target))
+        "send_message" -> appActions().sendMessage(action.target, action.app ?: "whatsapp", action.text.orEmpty())
+        "play_media" -> appActions().playMedia(action.target, action.app ?: "youtube")
+        "navigate" -> appActions().navigate(action.target, action.value ?: "driving")
+        "phone_setting" -> appActions().phoneSetting(action.target, action.value.orEmpty())
+        "phone_task" -> appActions().startTask(action.target, action.app)
       }
     }
     return note
   }
+
+  private fun appActions() = context.appContainer.appActions
 
   private fun runAfterUnlock(activity: Activity?, block: () -> Unit) {
     val keyguard = context.getSystemService(KeyguardManager::class.java)

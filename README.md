@@ -8,11 +8,11 @@ OrbitAI is a persistent personal intelligence layer. It connects your Android ph
 
 | Part | Tech | Role |
 |---|---|---|
-| **Android app** (primary) | Kotlin, Jetpack Compose | Everyday assistant. Push-to-talk through your earbuds, also with the app closed (default-assistant gesture), spoken reminders, chat, memory, tasks. |
+| **Android app** (primary) | Kotlin, Jetpack Compose | Everyday assistant: "Hey Orbit" and push-to-talk through your earbuds (also with the phone locked), chat, memory, documents, tasks and reminders, calls, messages, YouTube/Spotify/Maps, and tasks inside any app. |
 | **Backend** (the brain) | Python, FastAPI, PostgreSQL + pgvector (Neon), LangGraph, OpenAI (Gemini optional) | Auth, agents, memory/RAG, tasks, reminders, sync, tool execution with approvals and audit. |
-| **Web dashboard** | React, TypeScript | Laptop companion: chat, memory/task management, agent activity, settings. |
-| Windows companion (later) | Python tray app | Notifications, sync, approved local automation. |
-| Wear OS app (later) | Kotlin | Reminders, quick voice, daily tasks. |
+| **Web dashboard** | React, TypeScript | Chat, memory, documents, tasks, agent activity and approvals, devices, settings and privacy; updates live. |
+| **Windows companion** | Python tray app ([companion/](companion/README.md)) | Reminders as Windows notifications; opens only apps you approve ("open Notepad on my laptop"). |
+| Wear OS app (next) | Kotlin | Reminders, quick voice, daily tasks. |
 
 Bluetooth earbuds are used through the operating system's standard audio routing. There is no custom Bluetooth protocol.
 
@@ -24,13 +24,25 @@ Bluetooth earbuds are used through the operating system's standard audio routing
 - [Environment & dependencies](docs/ENVIRONMENT.md)
 
 ## Current status
-Phases 1 and 2 are done and tested on the emulator: backend, Android app and web dashboard, plus voice. Talk through your earbuds with push-to-talk or the earbud gesture, even with the phone locked. Next: testing on a real phone with OnePlus Buds 3, then Phase 3 (personal memory). See the [roadmap](docs/ROADMAP.md).
+Phases 1–6 are built and tested; the backend runs on Railway with Neon Postgres. Next: the Wear OS watch (Phase 7). See the [roadmap](docs/ROADMAP.md).
+
+What OrbitAI can do today:
+- **Talk:** chat or voice, with natural spoken replies. Say "Hey Orbit" while your earbuds are connected (detected offline on the phone), or press and hold an earbud.
+- **Remember:** only what you ask it to; memory suggestions you accept; answers from your PDFs (scanned too), Word files and notes.
+- **Plan:** tasks and reminders from plain speech in your time zone; reminders ring on the phone and the laptop; daily plans.
+- **Act, with you in control:** call contacts (3-second cancel); send WhatsApp or SMS messages (read back, sent only after your "yes"); play YouTube, Spotify or YouTube Music; Maps directions; alarms, timers, flashlight, Do Not Disturb; and tasks inside any app ("add batteries to my Amazon cart") with a Stop button. It asks before anything that sends, posts, pays or deletes, and never operates payment, banking or password apps.
+- **Stay in sync:** phone, web dashboard and laptop companion update each other live.
+- **Accountability:** every agent action is in Agent Activity; deleting needs your approval; your data stays isolated per user (also enforced by the database).
 
 ### Using voice with your earbuds
 1. Install the app, sign in, and open the **Voice** tab once to allow the microphone.
 2. Make OrbitAI your digital assistant: **Voice tab → Choose digital assistant** (Android Settings → Default apps → Digital assistant app).
 3. In the **HeyMelody** app, set the Buds 3 press-and-hold action to **Voice assistant**.
 4. Press and hold an earbud and speak. OrbitAI answers in your ears, even with the phone locked. You can turn this off under Settings → Answer on the lock screen.
+
+Hands-free: turn on **"Hey Orbit"** (Settings or the Voice tab). It listens only while Bluetooth earbuds are connected.
+
+For messages, YouTube and app tasks, turn on **App actions** (Settings → App actions → Turn on; if Android greys out the switch for an app installed from a file: App info → ⋮ → Allow restricted settings).
 
 Other ways to start talking: the **Talk to OrbitAI** Quick Settings tile, the Talk notification (Settings), or long-pressing the app icon.
 If Android asks which app should handle voice commands, choose OrbitAI → **Always**.

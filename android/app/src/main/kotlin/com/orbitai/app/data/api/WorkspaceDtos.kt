@@ -52,8 +52,37 @@ data class TaskCreate(val title: String, val priority: String = "medium", @Seria
 
 @Serializable data class ActionDto(val tool: String, val agent: String, val status: String, val summary: String)
 
-/** "open_app" (target = app name as said) or "call" (target = contact name, looked up on this phone). */
-@Serializable data class DeviceActionDto(val type: String, val target: String)
+/**
+ * Something this phone does itself: open_app, call, send_message (app, text), play_media (app),
+ * navigate (value = mode), phone_setting (value), phone_task (target = goal, app).
+ */
+@Serializable
+data class DeviceActionDto(val type: String, val target: String, val app: String? = null, val text: String? = null, val value: String? = null)
+
+@Serializable data class ScreenElementDto(val id: Int, val role: String, val label: String, val flags: List<String> = emptyList())
+
+@Serializable
+data class PhoneStepRequest(
+  val goal: String,
+  @SerialName("run_id") val runId: String? = null,
+  @SerialName("package") val packageName: String = "",
+  val screen: List<ScreenElementDto> = emptyList(),
+  val history: List<String> = emptyList(),
+  val approved: String? = null,
+  val outcome: String? = null,
+)
+
+@Serializable
+data class PhoneStepDto(
+  @SerialName("run_id") val runId: String,
+  val action: String,
+  val element: Int? = null,
+  val text: String? = null,
+  val direction: String? = null,
+  val message: String = "",
+)
+
+@Serializable data class TranscriptionDto(val text: String)
 
 @Serializable
 data class DocumentDto(

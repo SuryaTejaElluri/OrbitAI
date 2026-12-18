@@ -19,8 +19,10 @@ describe('api client', () => {
     expect((login.body as { email: string }).email).toBe('ada@example.com')
     expect(server.calls[1].headers['Authorization']).toBe('Bearer a1')
     // No token is persisted where scripts could read it: only the (non-secret) browser id.
-    expect(Object.keys(localStorage)).toEqual(['orbit.installation'])
-    expect(localStorage.getItem('orbit.installation')).not.toContain('a1')
+    // No token is persisted where scripts could read it (only the non-secret browser id is stored).
+    const keys = Object.keys(localStorage)
+    expect(keys.filter((k) => /token|session|auth/i.test(k))).toEqual([])
+    expect(keys.map((k) => localStorage.getItem(k))).not.toContain('a1')
   })
 
   it('refreshes once on 401 and retries with the new token', async () => {

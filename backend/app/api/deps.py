@@ -64,7 +64,7 @@ async def get_current_user(
 CurrentUser = Annotated[User, Depends(get_current_user)]
 
 KNOWN_CLIENTS = {"android", "web", "windows", "wear"}
-KNOWN_CAPABILITIES = {"open_app", "phone_call"}
+KNOWN_CAPABILITIES = {"open_app", "phone_call", "messaging", "media", "phone_agent"}
 
 
 @dataclass(frozen=True)

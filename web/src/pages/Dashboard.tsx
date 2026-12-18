@@ -1,4 +1,4 @@
-import { Bot, Cpu, ListChecks, MessageSquare, Mic, MonitorSmartphone, Sparkles } from 'lucide-react'
+import { Bot, Cpu, ListChecks, MessageSquare, Mic, MonitorSmartphone, Sparkles, Watch } from 'lucide-react'
 import { useCallback, useEffect, useState } from 'react'
 import { Link } from 'react-router'
 import { api } from '../api/client'
@@ -66,7 +66,7 @@ export function DashboardPage() {
           </div>
           <StatusRow title="OrbitAI brain" detail={brain[0]} chip={brain[1]} tone={brain[2]} />
           <StatusRow title="This browser" detail="Signed in · session in a secure, script-proof cookie" chip="Ready" tone="ready" />
-          <StatusRow title="Phone + earbuds" detail="Android app ready; voice arrives in Phase 2" chip="Planned" tone="planned" />
+          <StatusRow title="Phone + earbuds" detail={'Say "Hey Orbit" or press and hold your earbud to talk'} chip="Ready" tone="ready" />
           {health.online === false && (
             <button className="btn btn-ghost" onClick={() => void refresh()}>
               Try again
@@ -85,9 +85,9 @@ export function DashboardPage() {
           <Link to="/voice" className="card card-button" style={{ color: 'inherit', textDecoration: 'none' }}>
             <Mic size={22} color="var(--violet-400)" aria-hidden="true" />
             <div className="title" style={{ marginTop: 12 }}>
-              Push to talk
+              Talk
             </div>
-            <div className="caption">On your phone, Phase 2</div>
+            <div className="caption">Hands-free voice on your phone</div>
           </Link>
         </div>
 
@@ -117,11 +117,13 @@ export function DashboardPage() {
             <div className="label" id="cap-label">
               Capabilities
             </div>
-            <Capability to="/assistant" icon={<Sparkles size={18} />} title="AI Assistant" chip="Ready" tone="ready" />
-            <Capability to="/memory" icon={<Cpu size={18} />} title="Personal memory" chip="Phase 3" tone="planned" />
-            <Capability to="/tasks" icon={<ListChecks size={18} />} title="Tasks & planning" chip="Phase 4" tone="planned" />
-            <Capability to="/agents" icon={<Bot size={18} />} title="Agents" chip="Phase 4" tone="planned" />
-            <Capability to="/devices" icon={<MonitorSmartphone size={18} />} title="Device sync" chip="Phase 5" tone="planned" />
+            <Capability to="/assistant" icon={<Sparkles size={18} />} title="AI assistant · chat and voice" chip="Live" tone="live" />
+            <Capability to="/memory" icon={<Cpu size={18} />} title="Memory and your documents" chip="Live" tone="live" />
+            <Capability to="/tasks" icon={<ListChecks size={18} />} title="Tasks, reminders, call reminders" chip="Live" tone="live" />
+            <Capability to="/agents" icon={<Bot size={18} />} title="Agents, approvals, activity log" chip="Live" tone="live" />
+            <Capability to="/voice" icon={<Mic size={18} />} title="Calls, messages, YouTube, app actions" chip="Live" tone="live" />
+            <Capability to="/devices" icon={<MonitorSmartphone size={18} />} title="Live sync, laptop companion" chip="Live" tone="live" />
+            <Capability to="/devices" icon={<Watch size={18} />} title="Smartwatch (Wear OS)" chip="Next" tone="planned" />
           </section>
         </div>
       </div>

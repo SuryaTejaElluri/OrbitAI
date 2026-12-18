@@ -18,6 +18,10 @@
     <!-- "Call Priya": look people up in the phone's contacts (never uploaded) and place the call. -->
     <uses-permission android:name="android.permission.READ_CONTACTS" />
     <uses-permission android:name="android.permission.CALL_PHONE" />
+    <!-- App actions: SMS sent directly; alarms/timers; Do Not Disturb (only after the user allows it). -->
+    <uses-permission android:name="android.permission.SEND_SMS" />
+    <uses-permission android:name="com.android.alarm.permission.SET_ALARM" />
+    <uses-permission android:name="android.permission.ACCESS_NOTIFICATION_POLICY" />
     <!-- "Hey Orbit" only while Bluetooth earbuds are connected: notice when they connect/disconnect. -->
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT" />
     <uses-permission android:name="android.permission.BLUETOOTH" android:maxSdkVersion="30" />
@@ -35,6 +39,19 @@
       </intent>
       <intent>
         <action android:name="android.intent.action.DIAL" />
+      </intent>
+      <package android:name="com.whatsapp" />
+      <package android:name="com.whatsapp.w4b" />
+      <package android:name="com.google.android.youtube" />
+      <package android:name="com.google.android.apps.youtube.music" />
+      <package android:name="com.spotify.music" />
+      <package android:name="com.google.android.apps.maps" />
+      <intent>
+        <action android:name="android.intent.action.VIEW" />
+        <data android:scheme="https" />
+      </intent>
+      <intent>
+        <action android:name="android.intent.action.SET_ALARM" />
       </intent>
     </queries>
 
@@ -120,6 +137,26 @@
             android:exported="false"
             android:launchMode="singleTop"
             android:taskAffinity="com.orbitai.app.call" />
+
+        <!-- Phase 6: "Send Priya 'hi' on WhatsApp?" confirmations, over other apps and the lock screen. -->
+        <activity
+            android:name=".agent.ConfirmActivity"
+            android:excludeFromRecents="true"
+            android:exported="false"
+            android:taskAffinity="com.orbitai.app.confirm"
+            android:theme="@style/Theme.OrbitAI" />
+
+        <!-- OrbitAI app actions (accessibility): acts inside apps only while doing what the user asked. -->
+        <service
+            android:name=".agent.OrbitAgentService"
+            android:exported="false"
+            android:label="@string/agent_accessibility_label"
+            android:permission="android.permission.BIND_ACCESSIBILITY_SERVICE">
+            <intent-filter>
+                <action android:name="android.accessibilityservice.AccessibilityService" />
+            </intent-filter>
+            <meta-data android:name="android.accessibilityservice" android:resource="@xml/orbit_accessibility" />
+        </service>
 
         <!-- "Hey Orbit": listens on the phone only while Bluetooth earbuds are connected. -->
         <service

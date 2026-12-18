@@ -55,10 +55,18 @@ class ApprovalOut(BaseModel):
 
 
 class DeviceActionOut(BaseModel):
-    """Something the asking device should do itself: open an app, or call a contact (looked up locally)."""
+    """Something the asking device does itself. Contacts and apps are resolved on the device.
 
-    type: Literal["open_app", "call"]
+    open_app(target=app) | call(target=contact) | send_message(target=contact, app, text)
+    | play_media(target=query, app) | navigate(target=destination, value=mode)
+    | phone_setting(target=alarm|timer|flashlight|do_not_disturb, value) | phone_task(target=goal, app)
+    """
+
+    type: Literal["open_app", "call", "send_message", "play_media", "navigate", "phone_setting", "phone_task"]
     target: str
+    app: str | None = None
+    text: str | None = None
+    value: str | None = None
 
 
 class ChatResponse(BaseModel):

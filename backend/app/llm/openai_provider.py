@@ -107,3 +107,27 @@ class OpenAIProvider:
 
         pages = await asyncio.gather(*(read(page) for page in images))
         return "\n\n".join(p for p in pages if p)
+
+    async def structured(self, *, instructions: str, input_text: str, name: str, schema: dict) -> dict:
+        """One reply that must match a JSON schema (strict structured output)."""
+        request: dict[str, Any] = {
+            "model": self._model,
+            "instructions": instructions,
+            "input": [{"role": "user", "content": input_text}],
+            "store": False,
+            "text": {"format": {"type": "json_schema", "name": name, "schema": schema, "strict": True}},
+        }
+        if self._reasoning_effort:
+            request["reasoning"] = {"effort": "low"}
+        try:
+            response = await self._client.responses.create(**request)
+        except Exception as exc:
+            logger.warning("OpenAI structured request failed: %s", type(exc).__name__)
+            raise LLMError("OpenAI request failed.") from exc
+        import json
+
+        try:
+            value = json.loads(getattr(response, "output_text", "") or "{}")
+        except ValueError as exc:
+            raise LLMError("OpenAI returned malformed JSON.") from exc
+        return value if isinstance(value, dict) else {}

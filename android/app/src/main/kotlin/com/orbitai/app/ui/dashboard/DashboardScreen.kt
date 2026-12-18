@@ -20,6 +20,7 @@ import androidx.compose.material.icons.outlined.Hub
 import androidx.compose.material.icons.outlined.Mic
 import androidx.compose.material.icons.outlined.Psychology
 import androidx.compose.material.icons.outlined.TaskAlt
+import androidx.compose.material.icons.outlined.Watch
 import androidx.compose.material3.Icon
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
@@ -42,6 +43,7 @@ import com.orbitai.app.Devices
 import com.orbitai.app.Memory
 import com.orbitai.app.Tasks
 import com.orbitai.app.Voice
+import com.orbitai.app.SettingsKey
 import com.orbitai.app.data.AuthRepository
 import com.orbitai.app.data.ChatRepository
 import com.orbitai.app.data.api.ConversationDto
@@ -140,7 +142,7 @@ fun DashboardScreen(container: AppContainer, onOpenChat: (String?) -> Unit, onOp
           },
       )
       StatusRow("This phone", "Signed in · tokens encrypted on device", "Ready" to ChipTone.Ready)
-      StatusRow("Earbuds (OnePlus Buds 3)", "Voice arrives in Phase 2", "Planned" to ChipTone.Planned)
+      StatusRow("Earbuds", "Say \"Hey Orbit\" or press and hold your earbud to talk", "Ready" to ChipTone.Ready)
       if (state.online == false) {
         TextButton(onClick = vm::refresh) { Text("Try again") }
       }
@@ -149,7 +151,7 @@ fun DashboardScreen(container: AppContainer, onOpenChat: (String?) -> Unit, onOp
     // Quick actions
     Row(horizontalArrangement = Arrangement.spacedBy(Spacing.md)) {
       QuickAction(Icons.Outlined.AutoAwesome, "Ask OrbitAI", "Start a conversation", Modifier.weight(1f)) { onOpenChat(null) }
-      QuickAction(Icons.Outlined.Mic, "Push to talk", "Coming in Phase 2", Modifier.weight(1f)) { onOpen(Voice) }
+      QuickAction(Icons.Outlined.Mic, "Talk", "Hands-free voice", Modifier.weight(1f)) { onOpen(Voice) }
     }
 
     // Recent conversations
@@ -173,14 +175,16 @@ fun DashboardScreen(container: AppContainer, onOpenChat: (String?) -> Unit, onOp
       }
     }
 
-    // Capabilities roadmap
+    // What OrbitAI can do now (Phases 1-6), and what's next.
     OrbitCard {
       SectionLabel("Capabilities")
-      Capability(Icons.Outlined.AutoAwesome, "AI Assistant", "Ready" to ChipTone.Ready) { onOpenChat(null) }
-      Capability(Icons.Outlined.Psychology, "Personal memory", "Phase 3" to ChipTone.Planned) { onOpen(Memory) }
-      Capability(Icons.Outlined.TaskAlt, "Tasks & planning", "Phase 4" to ChipTone.Planned) { onOpen(Tasks) }
-      Capability(Icons.Outlined.Hub, "Agents", "Phase 4" to ChipTone.Planned) { onOpen(AgentActivity) }
-      Capability(Icons.Outlined.Devices, "Device sync", "Phase 5" to ChipTone.Planned) { onOpen(Devices) }
+      Capability(Icons.Outlined.AutoAwesome, "AI assistant · chat and voice", "Live" to ChipTone.Live) { onOpenChat(null) }
+      Capability(Icons.Outlined.Psychology, "Memory and your documents", "Live" to ChipTone.Live) { onOpen(Memory) }
+      Capability(Icons.Outlined.TaskAlt, "Tasks, reminders, call reminders", "Live" to ChipTone.Live) { onOpen(Tasks) }
+      Capability(Icons.Outlined.Hub, "Agents, approvals, activity log", "Live" to ChipTone.Live) { onOpen(AgentActivity) }
+      Capability(Icons.Outlined.Mic, "Calls, messages, YouTube, app actions", "Live" to ChipTone.Live) { onOpen(SettingsKey) }
+      Capability(Icons.Outlined.Devices, "Live sync, laptop companion", "Live" to ChipTone.Live) { onOpen(Devices) }
+      Capability(Icons.Outlined.Watch, "Smartwatch (Wear OS)", "Next" to ChipTone.Planned) { onOpen(Devices) }
     }
     Spacer(Modifier.height(Spacing.lg))
   }

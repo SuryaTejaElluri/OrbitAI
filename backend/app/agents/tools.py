@@ -207,6 +207,79 @@ async def call_contact(ctx: ToolContext, args: dict[str, Any]) -> str:
             "3-second countdown the user can cancel. If several people match, it asks which one.")
 
 
+def _clean(value: Any, limit: int) -> str:
+    return " ".join(str(value or "").split())[:limit]
+
+
+def _needs(ctx: ToolContext, capability: str, what: str) -> str | None:
+    if capability in ctx.capabilities:
+        return None
+    return f"Not done: {what} only works when the user is talking from the OrbitAI phone app (with app actions turned on)."
+
+
+async def send_message(ctx: ToolContext, args: dict[str, Any]) -> str:
+    contact, text = _clean(args.get("contact_name"), 100), " ".join(str(args.get("text") or "").split(" "))[:1000].strip()
+    app = _clean(args.get("app"), 20).lower() or "whatsapp"
+    if not contact or not text:
+        raise AppError(422, "validation_error", "Who should I message, and what should it say?")
+    if app not in MESSAGE_APPS:
+        raise AppError(422, "validation_error", f"Messages can go by {', '.join(MESSAGE_APPS)}.")
+    if blocked := _needs(ctx, "messaging", "sending messages"):
+        return blocked
+    ctx.device_actions.append({"type": "send_message", "target": contact, "app": app, "text": text})
+    return (f"The phone will find {contact} in the user's contacts, read the message back and send it by {app} only after "
+            "the user says yes. Tell the user it's ready to confirm; don't claim it was sent.")
+
+
+async def play_media(ctx: ToolContext, args: dict[str, Any]) -> str:
+    query = _clean(args.get("query"), 200)
+    app = _clean(args.get("app"), 20).lower() or "youtube"
+    if not query:
+        raise AppError(422, "validation_error", "What should I play?")
+    if blocked := _needs(ctx, "media", "playing media"):
+        return blocked
+    ctx.device_actions.append({"type": "play_media", "target": query, "app": app})
+    return f"Playing '{query}' on {app} on the phone now."
+
+
+async def navigate(ctx: ToolContext, args: dict[str, Any]) -> str:
+    destination = _clean(args.get("destination"), 200)
+    mode = _clean(args.get("mode"), 12).lower() or "driving"
+    if not destination:
+        raise AppError(422, "validation_error", "Where to?")
+    if blocked := _needs(ctx, "media", "navigation"):
+        return blocked
+    ctx.device_actions.append({"type": "navigate", "target": destination, "value": mode})
+    return f"Starting {mode} directions to {destination} in Google Maps on the phone."
+
+
+async def phone_setting(ctx: ToolContext, args: dict[str, Any]) -> str:
+    setting = _clean(args.get("setting"), 20).lower()
+    value = _clean(args.get("value"), 40)
+    if setting not in PHONE_SETTINGS:
+        raise AppError(422, "validation_error", f"I can change: {', '.join(PHONE_SETTINGS)}.")
+    if blocked := _needs(ctx, "media", "phone settings"):
+        return blocked
+    ctx.device_actions.append({"type": "phone_setting", "target": setting, "value": value})
+    return f"The phone will set {setting} {value}".strip() + "."
+
+
+async def phone_task(ctx: ToolContext, args: dict[str, Any]) -> str:
+    goal = _clean(args.get("goal"), 500)
+    app = _clean(args.get("app"), 60)
+    if not goal:
+        raise AppError(422, "validation_error", "What should I do on the phone?")
+    if blocked := _needs(ctx, "phone_agent", "doing things inside other apps"):
+        return blocked
+    ctx.device_actions.append({"type": "phone_task", "target": goal, "app": app or None})
+    return ("OrbitAI is now doing this on the phone screen step by step; it asks the user before anything that sends, "
+            "posts, pays, buys or deletes. Tell the user you've started and they can watch or tap Stop.")
+
+
+MESSAGE_APPS = ("whatsapp", "sms", "telegram", "instagram")
+PHONE_SETTINGS = ("alarm", "timer", "flashlight", "do_not_disturb")
+
+
 TOOLS: dict[str, Tool] = {
     t.name: t
     for t in [
@@ -262,6 +335,39 @@ TOOLS: dict[str, Tool] = {
             "confirms with a short cancel countdown. To call later, use create_task with call_contact instead.",
             _obj({"contact_name": {"type": "string"}}, ["contact_name"]),
             call_contact, lambda a: f"Call {a.get('contact_name', '')}",
+        ),
+        Tool(
+            "send_message", "device", "device",
+            "Send a message the user dictated to one of their contacts, by whatsapp (default), sms, telegram or instagram. "
+            "Use the user's exact words for text. The phone reads it back and sends only after the user says yes.",
+            _obj({"contact_name": {"type": "string"}, "text": {"type": "string"},
+                  "app": {"type": "string", "enum": list(MESSAGE_APPS)}}, ["contact_name", "text"]),
+            send_message, lambda a: f"Message {a.get('contact_name', '')} on {a.get('app') or 'whatsapp'}",
+        ),
+        Tool(
+            "play_media", "device", "low",
+            "Search and play a video, song, artist or playlist: app youtube (default), youtube_music or spotify.",
+            _obj({"query": {"type": "string"}, "app": {"type": "string", "enum": ["youtube", "youtube_music", "spotify"]}}, ["query"]),
+            play_media, lambda a: f"Play {a.get('query', '')} on {a.get('app') or 'youtube'}",
+        ),
+        Tool(
+            "navigate", "device", "low", "Start Google Maps directions on the phone.",
+            _obj({"destination": {"type": "string"}, "mode": {"type": "string", "enum": ["driving", "walking", "transit", "bicycling"]}}, ["destination"]),
+            navigate, lambda a: f"Directions to {a.get('destination', '')}",
+        ),
+        Tool(
+            "phone_setting", "device", "low",
+            "Phone controls: alarm (value HH:MM 24h), timer (value in seconds), flashlight (on/off), do_not_disturb (on/off).",
+            _obj({"setting": {"type": "string", "enum": list(PHONE_SETTINGS)}, "value": {"type": "string"}}, ["setting", "value"]),
+            phone_setting, lambda a: f"Set {a.get('setting', '')} {a.get('value', '')}".strip(),
+        ),
+        Tool(
+            "phone_task", "device", "device",
+            "Do something inside any phone app by operating its screen, when no other tool fits "
+            "(e.g. 'in Amazon add AA batteries to my cart', 'like Ravi's latest Instagram post'). "
+            "goal: the full task in the user's words; app: the app to start in, if known.",
+            _obj({"goal": {"type": "string"}, "app": {"type": "string"}}, ["goal"]),
+            phone_task, lambda a: f"On the phone: {a.get('goal', '')}",
         ),
     ]
 }  # fmt: skip

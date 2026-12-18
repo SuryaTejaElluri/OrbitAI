@@ -10,14 +10,20 @@ interface Feature {
   points: string[]
 }
 
-// Honest placeholders: what each later-phase screen will do, and when.
+// Screens that live on another device (voice is on the phone); kept honest about where they work.
 export const features: Record<string, Feature> = {
   voice: {
     title: 'Voice Assistant',
     icon: Mic,
     phase: 'the Android app',
-    summary: 'Voice lives on your phone: hold to talk through your earbuds, even with OrbitAI closed or the phone locked.',
-    points: ['Push-to-talk with OnePlus Buds 3', 'Natural spoken replies in your ears', 'Earbud gesture opens OrbitAI as your assistant', 'Everything you say is in the same account as this dashboard'],
+    summary: 'Voice lives on your phone: say "Hey Orbit" or press and hold your earbud, even with OrbitAI closed or the phone locked.',
+    points: [
+      '"Hey Orbit" while your earbuds are connected (detected on the phone, offline)',
+      'Natural spoken replies in your ears',
+      'Calls, WhatsApp and SMS messages (read back before sending), YouTube and Spotify, Maps, alarms',
+      'Tasks inside any app ("add batteries to my Amazon cart"), with a Stop button and approvals',
+      'Everything you say is in the same account as this dashboard',
+    ],
   },
   memory: {
     title: 'Personal Memory',

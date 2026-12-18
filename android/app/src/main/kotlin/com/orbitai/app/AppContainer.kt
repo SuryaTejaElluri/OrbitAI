@@ -76,6 +76,7 @@ class AppContainer(context: Context) {
   val voiceRepository = VoiceRepository(api)
   val deviceRegistrar = DeviceRegistrar(context.applicationContext, api)
   val deviceActions = com.orbitai.app.device.DeviceActions(context.applicationContext)
+  val appActions by lazy { com.orbitai.app.agent.AppActions(context.applicationContext, api, deviceActions) }
   val wakeModel = com.orbitai.app.wake.WakeModel(context.applicationContext)
   val liveSync by lazy { com.orbitai.app.sync.LiveSync(baseClient, baseUrl, tokenStore, { deviceRegistrar.installationId }) }
   val workspace = WorkspaceRepository(api, ReminderScheduler(context.applicationContext))

@@ -40,7 +40,7 @@ class TimezoneInterceptor(private val installationId: () -> String = { "" }) : I
         .newBuilder()
         .header("X-Orbit-Timezone", java.util.TimeZone.getDefault().id)
         .header("X-Orbit-Client", "android")
-        .header("X-Orbit-Capabilities", "open_app,phone_call")
+        .header("X-Orbit-Capabilities", "open_app,phone_call,messaging,media,phone_agent")
         .apply { installationId().takeIf { it.isNotEmpty() }?.let { header("X-Orbit-Installation", it) } }
         .build()
     )

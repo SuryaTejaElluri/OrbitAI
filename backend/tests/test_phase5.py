@@ -33,6 +33,11 @@ async def user_id(client, headers) -> uuid.UUID:
     return uuid.UUID((await client.get("/auth/me", headers=headers)).json()["id"])
 
 
+def compact(actions: list[dict]) -> list[dict]:
+    """Device actions without their unset optional fields."""
+    return [{k: v for k, v in a.items() if v is not None} for a in actions]
+
+
 def drain(conn) -> list[dict]:
     events = []
     while not conn.queue.empty():
@@ -47,7 +52,7 @@ async def test_open_app_from_the_phone_returns_a_device_action(client, agent):
     llm = agent([[("open_app", {"app_name": "YouTube"})], "Opening YouTube."])
     headers = {**bearer(await register(client)), **PHONE}
     body = (await client.post("/chat", json={"message": "Open YouTube", "channel": "voice"}, headers=headers)).json()
-    assert body["device_actions"] == [{"type": "open_app", "target": "YouTube"}]
+    assert compact(body["device_actions"]) == [{"type": "open_app", "target": "YouTube"}]
     assert body["actions"] == [{"tool": "open_app", "agent": "device", "status": "success", "summary": "Open YouTube"}]
     assert "their Android phone" in llm.seen_instructions[0]
 
@@ -56,7 +61,7 @@ async def test_open_app_needs_the_phone_app_or_the_laptop_companion(client, agen
     headers = {**bearer(await register(client)), "X-Orbit-Client": "web"}
     llm = agent([[("open_app", {"app_name": "Notepad"})], "Your laptop companion isn't running."])
     body = (await client.post("/chat", json={"message": "Open Notepad"}, headers=headers)).json()
-    assert body["device_actions"] == []
+    assert compact(body["device_actions"]) == []
     assert "companion isn't running" in llm.seen_items[1][-1]["output"]
 
     # With the Windows companion connected, the command reaches it (and only it).
@@ -74,12 +79,12 @@ async def test_call_contact_only_from_the_phone(client, agent):
     headers = bearer(await register(client))
     agent([[("call_contact", {"contact_name": "Priya"})], "Calling Priya."])
     body = (await client.post("/chat", json={"message": "Call Priya"}, headers={**headers, **PHONE})).json()
-    assert body["device_actions"] == [{"type": "call", "target": "Priya"}]
+    assert compact(body["device_actions"]) == [{"type": "call", "target": "Priya"}]
     assert body["pending_approvals"] == []  # the phone's cancel countdown is the confirmation
 
     llm = agent([[("call_contact", {"contact_name": "Priya"})], "I can only call from your phone."])
     body = (await client.post("/chat", json={"message": "Call Priya"}, headers=headers)).json()
-    assert body["device_actions"] == [] and "only be placed" in llm.seen_items[1][-1]["output"]
+    assert compact(body["device_actions"]) == [] and "only be placed" in llm.seen_items[1][-1]["output"]
 
 
 async def test_voice_turn_carries_device_actions(client, agent):
@@ -87,7 +92,7 @@ async def test_voice_turn_carries_device_actions(client, agent):
     agent([[("open_app", {"app_name": "Spotify"})], "Opening Spotify."])
     response = await client.post("/voice/turn", files={"audio": ("speech.wav", b"RIFF" + b"\0" * 200, "audio/wav")}, headers=headers)
     assert response.status_code == 200, response.text
-    assert response.json()["device_actions"] == [{"type": "open_app", "target": "Spotify"}]
+    assert compact(response.json()["device_actions"]) == [{"type": "open_app", "target": "Spotify"}]
 
 
 # ---- call reminders ---------------------------------------------------------------------------

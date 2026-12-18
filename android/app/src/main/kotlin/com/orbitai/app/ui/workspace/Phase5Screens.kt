@@ -5,7 +5,12 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
+import android.content.Intent
 import android.provider.OpenableColumns
+import android.provider.Settings
+import androidx.compose.material.icons.outlined.Sms
+import androidx.compose.material.icons.outlined.TouchApp
+import com.orbitai.app.agent.OrbitAgentService
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -85,6 +90,7 @@ fun permissionItems(): List<PermissionItem> =
   buildList {
     add(PermissionItem(listOf(Manifest.permission.READ_CONTACTS), Icons.Outlined.Contacts, "Contacts", "\"Call Priya\" finds her in your contacts. Contacts stay on this phone."))
     add(PermissionItem(listOf(Manifest.permission.CALL_PHONE), Icons.Outlined.Call, "Phone calls", "Lets OrbitAI place the call after a 3-second countdown you can cancel."))
+    add(PermissionItem(listOf(Manifest.permission.SEND_SMS), Icons.Outlined.Sms, "Text messages", "\"Text Ravi I'm running late\" sends the SMS after you say yes."))
     add(PermissionItem(listOf(Manifest.permission.RECORD_AUDIO), Icons.Outlined.Mic, "Microphone", "To hear your requests, and \"Hey Orbit\" when you turn it on."))
     if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
       add(PermissionItem(listOf(Manifest.permission.POST_NOTIFICATIONS), Icons.Outlined.Notifications, "Notifications", "Reminders ring on time, with a Call button for scheduled calls."))
@@ -131,6 +137,7 @@ fun PermissionsScreen(container: AppContainer, onDone: () -> Unit) {
         }
       }
     }
+    AppActionsCard()
     HeyOrbitCard(container)
     Spacer(Modifier.height(Spacing.sm))
     if (granted.any { !it }) {
@@ -139,6 +146,45 @@ fun PermissionsScreen(container: AppContainer, onDone: () -> Unit) {
       }
     }
     OutlinedButton(onClick = onDone, modifier = Modifier.fillMaxWidth()) { Text(if (granted.all { it }) "Continue" else "Not now") }
+  }
+}
+
+// ---- App actions (accessibility) -----------------------------------------------------------------
+
+/** Turn on "OrbitAI app actions" so OrbitAI can send messages, play videos and do tasks in apps. */
+@Composable
+fun AppActionsCard(modifier: Modifier = Modifier) {
+  val context = LocalContext.current
+  var on by remember { mutableStateOf(OrbitAgentService.isEnabled(context)) }
+  LifecycleEventEffect(Lifecycle.Event.ON_RESUME) { on = OrbitAgentService.isEnabled(context) }
+  OrbitCard(modifier) {
+    Row(verticalAlignment = Alignment.CenterVertically) {
+      Icon(Icons.Outlined.TouchApp, contentDescription = null, tint = MaterialTheme.colorScheme.primary)
+      Spacer(Modifier.width(Spacing.md))
+      Column(Modifier.weight(1f)) {
+        Text("App actions", style = MaterialTheme.typography.titleMedium)
+        Text(
+          "\"WhatsApp Priya I'm on my way\", \"play lo-fi on YouTube\", \"add batteries to my Amazon cart\". OrbitAI asks before sending, posting, paying or deleting, " +
+            "never touches payment or password apps, and shows a Stop button while it works.",
+          style = MaterialTheme.typography.bodySmall,
+          color = MaterialTheme.colorScheme.onSurfaceVariant,
+        )
+      }
+      if (on) Icon(Icons.Outlined.CheckCircle, contentDescription = "On", tint = MaterialTheme.colorScheme.secondary)
+    }
+    if (!on) {
+      Spacer(Modifier.height(Spacing.sm))
+      Text(
+        "Turn on \"OrbitAI app actions\" in Accessibility. If the switch is greyed out: App info › ⋮ › Allow restricted settings, then try again.",
+        style = MaterialTheme.typography.bodySmall,
+      )
+      Row {
+        TextButton(onClick = { context.startActivity(Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Turn on") }
+        TextButton(onClick = {
+          context.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS, Uri.fromParts("package", context.packageName, null)).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK))
+        }) { Text("App info") }
+      }
+    }
   }
 }
 
